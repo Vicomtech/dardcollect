@@ -18,9 +18,10 @@ COPY contracts ./contracts
 COPY schemas ./schemas
 RUN uv sync --frozen --no-dev \
     && uv pip install --no-cache confluent-kafka==2.16.2 \
-    && mkdir -p /state /data && chown app:app /state /data
+    && mkdir -p /state /data /app/.cache && chown app:app /state /data /app/.cache
 
 USER app
+# /app/.cache is where TensorRT writes its engine cache (a writable path, or the TensorRT provider fails and falls back).
 # The environment under /app stays owned by root and read-only at run time; only /state and /data are the
 # app user's (a recursive chown of the environment would copy gigabytes into a new layer).
 # data: the shared provenance root (media read-only, outputs under DARDCOLLECT_SERVICE_OUTPUT_SUBDIR writable)

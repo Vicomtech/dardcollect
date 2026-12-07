@@ -62,6 +62,8 @@ Run: `python -m dardcollect.service` (needs `confluent-kafka`, which is not in `
 
 `docker/Dockerfile.cpu` is the CPU variant: 7.5 GB (2 GB of it the models), built and run 2026-12-07 inside the chain test of the ForenFake repository (`scripts/chain_check.py`, quality included). The CPU torch is installed first; otherwise a whisper dependency pulls the CUDA build and its NVIDIA wheels (the first version of the image was 13.6 GB for that reason).
 
+`docker/Dockerfile` (GPU) was built and run on 2026-12-07 (RTX 4060, `--gpus all`): the TensorRT and CUDA providers load and `gend_crops --quality` produced crops and `quality.json` in the container. Two findings: the image is 34.6 GB, and the **first run took 17 minutes** because TensorRT builds an engine for each model; the engines are cached in `/app/.cache/trt_engines`, so **mount a volume on `/app/.cache`** or every container start pays it again. A cache directory that is not writable makes the TensorRT provider fail and fall back to CUDA (fixed: `/app/.cache` belongs to the app user).
+
 ## 4. Safety
 
 The media volume is only read (a test compares the hashes of the media and the folder listing before and after). Paths are relative, plain and confined to the root. A file over the size or frame limits, a hash that does not match the one recorded at ingest, a corrupt video and a video with no face are errors, never a crop and never a guess. Biometric data (faces, landmarks) stay on the shared volume and never travel in a message or a log: the response holds references and hashes only.

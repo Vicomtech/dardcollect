@@ -26,7 +26,7 @@ COPY dardcollect ./dardcollect
 COPY pipeline ./pipeline
 COPY contracts ./contracts
 COPY schemas ./schemas
-RUN mkdir -p /state /data && chown app:app /state /data
+RUN mkdir -p /state /data /app/.cache && chown app:app /state /data /app/.cache
 
 USER app
 ENV PATH=/opt/venv/bin:$PATH \
