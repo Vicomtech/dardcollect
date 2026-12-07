@@ -59,6 +59,8 @@ Run: `python -m dardcollect.service` (needs `confluent-kafka`, which is not in `
 
 `docker/Dockerfile` builds one image for GPU and CPU: the CUDA and TensorRT libraries are Python wheels in `uv.lock`, so the image needs only the host's NVIDIA driver (`docker run --gpus all`); without a GPU the models fall back to the CPU (a fallback already approved in `AGENTS.md`). It runs as a non-root user, keeps the handled ids and the heartbeat in `/state` and reads and writes the provenance root in `/data`. `confluent-kafka` is installed by a pinned `uv pip install` because it is not in `uv.lock`. The health check is `python -m dardcollect.service health`: it passes when the daemon touched its heartbeat in the last two minutes.
 
+`docker/Dockerfile.cpu` is the CPU variant (built and run 2026-12-07 inside the chain test of the ForenFake repository, `scripts/chain_check.py`: it prepared crops for a real clip and the detector consumed them). It is still 13.6 GB because the NVIDIA and Triton wheels came in through another dependency path; slimming it is open.
+
 ## 4. Safety
 
 The media volume is only read (a test compares the hashes of the media and the folder listing before and after). Paths are relative, plain and confined to the root. A file over the size or frame limits, a hash that does not match the one recorded at ingest, a corrupt video and a video with no face are errors, never a crop and never a guess. Biometric data (faces, landmarks) stay on the shared volume and never travel in a message or a log: the response holds references and hashes only.

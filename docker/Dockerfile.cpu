@@ -1,0 +1,39 @@
+# CPU-only image of the preprocessing service (CI and machines without a GPU). Smaller than docker/Dockerfile:
+# the NVIDIA, TensorRT and Triton wheels of uv.lock are left out and torch is the CPU build. The models fall
+# back to the CPU (a fallback already approved in AGENTS.md). Build from the repository root:
+#   docker build -f docker/Dockerfile.cpu -t dardcollect-service:cpu .
+FROM python:3.12-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg libgl1 libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir uv==0.5.31 \
+    && useradd --create-home --uid 10001 app
+WORKDIR /app
+COPY pyproject.toml uv.lock README.md LICENSE NOTICE ./
+# pinned requirements of uv.lock without the GPU-only packages, then the CPU torch
+RUN uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/req.txt \
+    && grep -v -i -E '^(nvidia-|tensorrt|triton|cuda-|torch|onnxruntime-gpu)' /tmp/req.txt > /tmp/req-cpu.txt \
+    && python -m venv /opt/venv \
+    && /opt/venv/bin/pip install --no-cache-dir -r /tmp/req-cpu.txt \
+    && /opt/venv/bin/pip install --no-cache-dir torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 \
+       --index-url https://download.pytorch.org/whl/cpu \
+    && /opt/venv/bin/pip install --no-cache-dir onnxruntime==1.25.* confluent-kafka==2.16.2 \
+    && rm -rf /tmp/req*.txt
+COPY dardcollect ./dardcollect
+COPY pipeline ./pipeline
+COPY contracts ./contracts
+COPY schemas ./schemas
+RUN mkdir -p /state /data && chown app:app /state /data
+
+USER app
+ENV PATH=/opt/venv/bin:$PATH \
+    PYTHONPATH=/app \
+    DARDCOLLECT_SERVICE_ROOT=/data \
+    DARDCOLLECT_SERVICE_STATE_DIR=/state \
+    DARDCOLLECT_SERVICE_MODELS_DIR=/app/dardcollect/models
+VOLUME ["/state", "/data"]
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
+    CMD python -m dardcollect.service health
+ENTRYPOINT ["python", "-m", "dardcollect.service"]
+CMD ["serve"]
