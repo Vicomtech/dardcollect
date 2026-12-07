@@ -42,7 +42,7 @@ All paths are **relative POSIX paths under the provenance root** (the shared vol
 |---|---|---|
 | link (`parent_<role>` object, or an entry of `parents[]`) | `uuid`, `file`, `sha256` | a parent artifact. `file` is the file the parent describes; `uuid` is in the parent's sidecar (the file itself if it is `.json`, otherwise `<file without suffix>.json` beside it); `sha256` is the hash of `file` |
 | source link (`input`, `source_file`) | `file`, `sha256` | the evidence file ingested by the platform; it has no sidecar, so no uuid |
-| output (entry of `outputs[]`) | `file`, `sha256`, `role`, optional `uuid` | a file this artifact produced (embeddings, scores, a crop), so a changed output is detected |
+| output (entry of `outputs[]`) | `file`, `sha256`, `role`, optional `uuid` | a file this artifact produced (embeddings, scores, a crop), so a changed output is detected. An output that names a `uuid` is an artifact with its own sidecar and the verifier follows it like a parent |
 
 The **SHA-256 is new**: the batch pipeline's links carry `uuid` and a bare file name only. A link that cannot be verified is not accepted in the new layers.
 

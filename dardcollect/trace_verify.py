@@ -15,7 +15,8 @@ What is checked, for every sidecar reached:
   whose SHA-256 equals the recorded one;
 - the sidecar of a parent (the file itself when it is ``.json``, else
   ``<file without suffix>.json``) carries the uuid recorded in the link, and is walked in turn;
-- ``source`` links (evidence files with no sidecar) are checked for file and hash only;
+- ``source`` links (evidence files with no sidecar) and outputs without a ``uuid`` are checked for
+  file and hash only; an output with a ``uuid`` is an artifact with its own sidecar and is followed;
 - optionally, every sidecar validates against the JSON Schema of its ``artifact_type``.
 
 A link without ``sha256`` is a failure (``missing_sha256``): a link must be verifiable, not only
@@ -185,7 +186,8 @@ class _Walker:
             )
             return
         self.report.verified_links += 1
-        if kind in ("source", "output"):
+        # an output that names a uuid is an artifact with its own sidecar: follow it like a parent
+        if kind == "source" or (kind == "output" and "uuid" not in link):
             return
         self.follow(holder, name, link, target, depth)
 

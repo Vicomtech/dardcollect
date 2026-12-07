@@ -314,3 +314,12 @@ def test_the_command_line_reports_ok_and_broken(chain, capsys):
     assert tv.main([str(p["forensic"]), str(root)]) == 1
     out = capsys.readouterr().out
     assert "hash_mismatch" in out and "crops/c0.png" in out
+
+
+def test_an_output_with_a_uuid_is_followed_like_a_parent(chain):
+    root, p = chain
+    report = tv.verify(p["pre"], root)
+    assert report.ok and {"crops/c0.json", "crops/c1.json"} <= set(report.sidecars)
+    p["crop"].with_suffix(".json").write_text(json.dumps({"uuid": str(uuid.uuid4())}))
+    (problem,) = tv.verify(p["pre"], root).problems
+    assert problem.kind == tv.UUID_MISMATCH and problem.link == "outputs[0]"
