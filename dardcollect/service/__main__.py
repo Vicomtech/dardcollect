@@ -25,7 +25,12 @@ def load_models(settings: Settings) -> tuple:
     models = Path(settings.models_dir)
     detector = PersonDetector(cfg, str(models / "yolox_tiny_8xb8-300e_humanart-6f3252f9.onnx"))
     poser = PoseEstimator(cfg, str(models / "cigpose-m_coco-wholebody_256x192.onnx"))
-    return detector, poser
+    if not settings.quality:
+        return detector, poser
+    from dardcollect.gend_quality import ofiq_scorer
+    from dardcollect.quality import load_models as load_quality_models
+
+    return detector, poser, ofiq_scorer(load_quality_models(models, settings.gpu_id))
 
 
 def health(settings: Settings) -> int:

@@ -37,6 +37,7 @@ class Settings:
     output_subdir: str = "preprocessing"
     models_dir: str = DEFAULT_MODELS_PATH
     gpu_id: int = 0
+    quality: bool = True
     max_file_mb: int = 2048
     max_frames: int = 200_000
     time_limit_s: float = 1800.0
@@ -56,6 +57,7 @@ class Settings:
             output_subdir=e.get("DARDCOLLECT_SERVICE_OUTPUT_SUBDIR", "preprocessing"),
             models_dir=e.get("DARDCOLLECT_SERVICE_MODELS_DIR", DEFAULT_MODELS_PATH),
             gpu_id=int(e.get("DARDCOLLECT_SERVICE_GPU_ID", "0")),
+            quality=e.get("DARDCOLLECT_SERVICE_QUALITY", "1") not in {"0", "false", "no"},
             max_file_mb=int(e.get("DARDCOLLECT_SERVICE_MAX_FILE_MB", "2048")),
             max_frames=int(e.get("DARDCOLLECT_SERVICE_MAX_FRAMES", "200000")),
             time_limit_s=float(e.get("DARDCOLLECT_SERVICE_TIME_LIMIT_S", "1800")),

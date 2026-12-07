@@ -30,7 +30,7 @@ sequenceDiagram
 
 The case is the Kafka key of every message the service publishes; `correlation_id` is the request's `message_id`. Delivery is at least once: the record is committed after the answer is published, handled message ids are stored on disk and a redelivery is skipped. A crash between publishing and recording the id can repeat an answer once, so readers key on `analysis_id`. Requests are served one at a time, in arrival order.
 
-Each result entry carries `file_path`, `reference`, `input_sha256`, `profile`, `frames_file_id` (the crop set, which maps position to original frame), `sidecar_file_ids`, `crop_file_ids` and `quality_file_ids` (empty until quality is exported for the same frames). The response also names `preprocessing_analysis_file_id`.
+Each result entry carries `file_path`, `reference`, `input_sha256`, `profile`, `frames_file_id` (the crop set, which maps position to original frame), `sidecar_file_ids`, `crop_file_ids` and `quality_file_ids` (the `quality.json` of the crop set, joined to the crops by `frame_index`; measurements only, never a verdict; empty when quality is off). The response also names `preprocessing_analysis_file_id`.
 
 Errors, as the `message` of an `error: true` response (no path, no content): `the analysis id is not a valid UUID`, `this service offers the tool 'face_crops' only`, `file_list must hold between 1 and 8 files`, `every entry of file_list must be an object`, `the file path is not valid`, `the file hash is not a SHA-256`, `the profile '<p>' is not available`, `params.num_frames must be an integer`, `params.num_frames must be between 1 and 128`, `a file of the request is not available`, `a file of the request is larger than the allowed size`, `a file of the request does not match the hash recorded at ingest`, `the video cannot be read`, `the video has no frames`, `the video has more frames than allowed`, `the time limit was exceeded`, `no frame of the video gave a face crop`, `internal error while preparing the resource`.
 Messages refused before a request exists go to the dead letter: `not valid JSON`, `message too large`, `envelope needs 'header' and 'body'`, an invalid header field, `unexpected topic or message type`.
@@ -44,6 +44,7 @@ Messages refused before a request exists go to the dead letter: `not valid JSON`
 | `DARDCOLLECT_SERVICE_STATE_DIR` | `state` | handled message ids; not on the shared volume |
 | `DARDCOLLECT_SERVICE_MODELS_DIR` | the library's `models` folder | folder with the ONNX models of the person detector and the pose estimator |
 | `DARDCOLLECT_SERVICE_GPU_ID` | `0` | GPU used by the models |
+| `DARDCOLLECT_SERVICE_QUALITY` | `1` | measure the quality (OFIQ measures and MagFace, on the OFIQ render of the same frames) and write `quality.json` beside each crop set; `0` skips it and the models are not loaded |
 | `DARDCOLLECT_SERVICE_MAX_FILE_MB` | `2048` | largest input file accepted |
 | `DARDCOLLECT_SERVICE_MAX_FRAMES` | `200000` | most frames a video may have |
 | `DARDCOLLECT_SERVICE_TIME_LIMIT_S` | `1800` | longest a file may take; then the request is an error |

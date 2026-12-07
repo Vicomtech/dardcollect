@@ -1,0 +1,253 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://detector-project.eu/provenance/face_quality/1.0",
+  "title": "face_quality sidecar (version 1.0)",
+  "description": "Quality measurements of the frames of one crop set, joined to it by frame_index. Written by the DARDcollect service. Measurements only, never a verdict. It carries the uuid of its crop set as a plain field (not a link: the crop set lists this file as an output with its hash, so a hash link back would be circular).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "uuid",
+    "schema_version",
+    "artifact_type",
+    "created_at",
+    "producer",
+    "profile",
+    "measurement",
+    "frames"
+  ],
+  "properties": {
+    "@context": {
+      "type": "object"
+    },
+    "uuid": {
+      "$ref": "#/$defs/uuid"
+    },
+    "schema_version": {
+      "type": "string",
+      "enum": [
+        "1.0"
+      ]
+    },
+    "artifact_type": {
+      "type": "string",
+      "enum": [
+        "face_quality"
+      ]
+    },
+    "created_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "producer": {
+      "$ref": "#/$defs/producer"
+    },
+    "profile": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "measurement": {
+      "type": "string"
+    },
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "frame_index",
+          "measured"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "frame_index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "measured": {
+            "type": "boolean",
+            "description": "False when no OFIQ render could be made for this frame; then no value is present."
+          },
+          "unified_score": {
+            "type": "number"
+          },
+          "sharpness": {
+            "type": "number"
+          },
+          "compression_artifacts": {
+            "type": "number"
+          },
+          "expression_neutrality": {
+            "type": "number"
+          },
+          "no_head_coverings": {
+            "type": "number"
+          },
+          "face_occlusion_prevention": {
+            "type": "number"
+          },
+          "head_pose": {
+            "type": "object",
+            "properties": {
+              "yaw_deg": {
+                "type": "number"
+              },
+              "pitch_deg": {
+                "type": "number"
+              },
+              "roll_deg": {
+                "type": "number"
+              },
+              "yaw_quality": {
+                "type": "number"
+              },
+              "pitch_quality": {
+                "type": "number"
+              },
+              "roll_quality": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "description": "ISO 8601 in UTC.",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|\\+00:00)$"
+    },
+    "path": {
+      "type": "string",
+      "description": "Relative POSIX path under the provenance root (the shared volume): no leading slash, no backslash, no drive letter, no '..'.",
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\\\:]+$"
+    },
+    "link": {
+      "type": "object",
+      "description": "A verifiable link to a parent artifact: its sidecar uuid, the file it describes and that file's SHA-256 (prov:wasDerivedFrom).",
+      "required": [
+        "uuid",
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "uuid": {
+          "$ref": "#/$defs/uuid"
+        },
+        "file": {
+          "$ref": "#/$defs/path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "additionalProperties": false
+    },
+    "source_link": {
+      "type": "object",
+      "description": "The evidence file ingested by the platform. It has no sidecar, so no uuid: file and SHA-256 only.",
+      "required": [
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "description": "A file this artifact produced, with its SHA-256, so a changed output is detected.",
+      "required": [
+        "file",
+        "sha256",
+        "role"
+      ],
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "role": {
+          "type": "string"
+        },
+        "uuid": {
+          "$ref": "#/$defs/uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "producer": {
+      "type": "object",
+      "description": "prov:wasGeneratedBy. DARDcollect's own block (pipeline_commit, config_sha256, models) is accepted as is; new layers also name the tool.",
+      "required": [
+        "tool_name",
+        "tool_version"
+      ],
+      "properties": {
+        "tool_name": {
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "pipeline_commit": {
+          "type": "string"
+        },
+        "config_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          }
+        },
+        "libraries": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

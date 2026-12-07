@@ -78,7 +78,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Empty until quality is exported for the same frames (plan phase P3)."
+            "description": "The quality.json of the crop set; empty when quality is off."
           }
         }
       }

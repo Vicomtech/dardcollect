@@ -198,3 +198,45 @@ def test_the_time_limit_stops_the_run_with_an_error(case):
     req = gc.CropRequest(video, out, root, time_limit_s=0.0)
     with pytest.raises(gc.CropError, match="time limit"):
         gc.extract(req, FakeDetector(), FakePoser())
+
+
+def _fake_quality(frame, keypoints, scores):
+    """Stands in for the OFIQ models: measures the SAME frame and keypoints it is given."""
+    if scores[71] < 0.1:  # weak mouth corner in the fake pose: no OFIQ render possible
+        return None
+    return {
+        "sharpness": 80.0,
+        "unified_score": float(keypoints[0][0]),
+        "head_pose": {"yaw_deg": 1.5},
+    }
+
+
+def test_quality_is_joined_to_the_crops_by_frame_index_and_traced(case):
+    root, video, out = case
+    sidecar = gc.extract(
+        gc.CropRequest(video, out, root), FakeDetector(), FakePoser(weak_calls={2}), _fake_quality
+    )
+    data = json.loads(sidecar.read_text())
+    (q_out,) = [o for o in data["outputs"] if o["role"] == "quality"]
+    quality = json.loads((root / q_out["file"]).read_text())
+    assert quality["artifact_type"] == "face_quality" and quality["profile"] == {"id": "gend"}
+    assert [f["frame_index"] for f in quality["frames"]] == [
+        f["frame_index"] for f in data["frames"]
+    ]
+    measured = [f["measured"] for f in quality["frames"]]
+    assert (
+        measured.count(False) == 1 and measured[2] is False
+    )  # the frame without an OFIQ render says so
+    assert "sharpness" not in quality["frames"][2] and quality["frames"][0]["sharpness"] == 80.0
+    report = tv.verify(sidecar, root)
+    assert report.ok, [str(p) for p in report.problems]
+    assert q_out["file"] in " ".join(report.sidecars) or q_out["file"].endswith("quality.json")
+    (root / q_out["file"]).write_text(json.dumps({**quality, "frames": []}))
+    assert tv.verify(sidecar, root).kinds()  # a changed quality file is named
+
+
+def test_without_a_scorer_there_is_no_quality_file(case):
+    root, video, out = case
+    sidecar = gc.extract(gc.CropRequest(video, out, root), FakeDetector(), FakePoser())
+    assert not (out / "quality.json").exists()
+    assert all(o["role"] != "quality" for o in json.loads(sidecar.read_text())["outputs"])

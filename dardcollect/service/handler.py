@@ -54,6 +54,7 @@ class FileResult:
     crops: list[str]  # root-relative
     crop_set_uuid: str
     crop_set_sha256: str
+    quality: str | None = None  # root-relative quality.json, when quality was measured
 
 
 def _file_spec(raw: object) -> FileSpec:
@@ -134,6 +135,7 @@ def process_file(
     sidecar = gc.extract(req, *models)
     data = cs.load_json(sidecar)
     crops = [o["file"] for o in data["outputs"] if o["role"] == "crop"]
+    quality = next((o["file"] for o in data["outputs"] if o["role"] == "quality"), None)
     return FileResult(
         spec,
         digest,
@@ -141,6 +143,7 @@ def process_file(
         crops,
         data["uuid"],
         cs.sha256_file(sidecar),
+        quality,
     )
 
 
@@ -195,7 +198,7 @@ def response_body(parsed: ParsedRequest, results: list[FileResult], analysis_fil
                 "frames_file_id": r.crop_set,
                 "sidecar_file_ids": [r.crop_set],
                 "crop_file_ids": r.crops,
-                "quality_file_ids": [],
+                "quality_file_ids": [r.quality] if r.quality else [],
             }
             for r in results
         ],

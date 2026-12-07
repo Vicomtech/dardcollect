@@ -9,7 +9,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 from service_helpers import InMemoryCluster
-from test_gend_crops import FakeDetector, FakePoser, _video
+from test_gend_crops import FakeDetector, FakePoser, _fake_quality, _video
 
 from dardcollect import trace_verify as tv
 from dardcollect.service import handler as hd
@@ -41,7 +41,7 @@ class Env:
 
     def make(self, consumer=None):
         consumer = consumer or self.cluster.consumer("g", [TOPICS.request])
-        models = (FakeDetector(), FakePoser())
+        models = (FakeDetector(), FakePoser(), _fake_quality)
         return PreprocessingService(
             consumer, self.cluster.producer(), models, self.settings, TOPICS
         )
@@ -97,7 +97,7 @@ def test_a_request_gets_crops_a_traceable_record_and_one_response_keyed_by_the_c
     assert (
         q["profile"] == "gend" == r["profile"]
         and len(q["crop_file_ids"]) == 8
-        and q["quality_file_ids"] == []
+        and len(q["quality_file_ids"]) == 1
     )
     assert env.progress() == ["QUEUED", "STARTED", "PROCESSING", "PROCESSING", "COMPLETED"]
     record = env.cluster.records(TOPICS.response)[0]
@@ -106,7 +106,7 @@ def test_a_request_gets_crops_a_traceable_record_and_one_response_keyed_by_the_c
     # one verification of the request record reaches both crop sets, 16 crops and both input videos
     report = tv.verify(resp["preprocessing_analysis_file_id"], env.root)
     assert report.ok, [str(p) for p in report.problems]
-    assert len(report.sidecars) == 3 and report.verified_links == 2 + 2 + 16 + 2
+    assert len(report.sidecars) == 5 and report.verified_links == 2 + 2 + 16 + 2 + 2
     # the media volume is only read
     assert {p.name: _sha(p) for p in (env.root / "media").iterdir()} == media_before
     assert sorted(p.name for p in env.root.iterdir()) == ["media", "preprocessing"]

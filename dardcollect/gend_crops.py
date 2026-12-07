@@ -87,11 +87,17 @@ def best_face(frame: np.ndarray, detector, poser, req: CropRequest):
             best, best_area = (keypoints, scores), area
     if best is None:
         return None, "no_face_keypoints"
-    return (gp.landmarks_from_keypoints(*best, req.keypoint_threshold), best_area), None
+    landmarks = gp.landmarks_from_keypoints(*best, req.keypoint_threshold)
+    return (landmarks, best_area, best), None
 
 
-def extract(req: CropRequest, detector, poser) -> Path:
-    """Write the crops and the sidecar; return the sidecar path. Raises ``CropError`` if no crop."""
+def extract(req: CropRequest, detector, poser, quality=None) -> Path:
+    """Write the crops and the sidecar; return the sidecar path. Raises ``CropError`` if no crop.
+
+    ``quality`` (optional) is a callable ``(frame, keypoints, scores) -> dict | None`` that measures
+    the face quality of the SAME frame with the SAME keypoints (``dardcollect.gend_quality``); its
+    results go to ``quality.json``, one entry per frame that gave a crop.
+    """
     started = time.monotonic()
     total = count_frames(req.video)
     if total < 1:
@@ -100,7 +106,7 @@ def extract(req: CropRequest, detector, poser) -> Path:
         raise CropError("the video has more frames than allowed")
     ids = gp.select_frame_ids(total, req.profile.num_frames)
     req.out_dir.mkdir(parents=True, exist_ok=True)
-    frames, skipped, outputs = [], [], []
+    frames, skipped, outputs, qualities = [], [], [], []
     for index, frame in read_selected(req.video, set(ids)):
         if req.time_limit_s is not None and time.monotonic() - started > req.time_limit_s:
             raise CropError("the time limit was exceeded")
@@ -114,14 +120,41 @@ def extract(req: CropRequest, detector, poser) -> Path:
         rel = cs.relative_to_root(png, req.root)
         outputs.append({"file": rel, "sha256": cs.sha256_file(png), "role": "crop"})
         frames.append(_frame_entry(len(frames), index, rel, aligned, found[1]))
+        if quality is not None:
+            measured = quality(frame, *found[2])
+            qualities.append(
+                {"frame_index": index, "measured": measured is not None, **(measured or {})}
+            )
     missing = sorted(
         set(ids) - {f["frame_index"] for f in frames} - {s["frame_index"] for s in skipped}
     )
     skipped += [{"frame_index": i, "reason": "frame_not_decoded"} for i in missing]
     if not frames:
         raise CropError("no frame of the video gave a face crop")
+    if quality is not None:
+        outputs.append(_write_quality(req, qualities))
     result = _Result(total, ids, frames, skipped, outputs)
     return _write_sidecar(req, result)
+
+
+def _write_quality(req: CropRequest, qualities: list[dict]) -> dict:
+    """``quality.json``: measurements of every frame that gave a crop, joined by ``frame_index``."""
+    data = cs.base_fields("face_quality")
+    data.update(
+        {
+            "profile": {"id": req.profile.id},
+            "measurement": "OFIQ (ISO/IEC 29794-5) and MagFace, on the OFIQ render of each frame",
+            "frames": qualities,
+        }
+    )
+    path = req.out_dir / "quality.json"
+    cs.write_sidecar(path, data)
+    return {
+        "file": cs.relative_to_root(path, req.root),
+        "sha256": cs.sha256_file(path),
+        "role": "quality",
+        "uuid": data["uuid"],
+    }
 
 
 def _frame_entry(position: int, index: int, rel: str, aligned: gp.Aligned, area: float) -> dict:
@@ -183,6 +216,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--models", default=DEFAULT_MODELS_PATH)
     ap.add_argument("--gpu-id", type=int, default=0)
+    ap.add_argument("--quality", action="store_true", help="also measure the quality of each frame")
     ap.add_argument("--num-frames", type=int, default=gp.GendProfile.num_frames)
     args = ap.parse_args(argv)
     cfg = DetectorConfig(0.5, 0.5, 3, 30, 0.3, models_path=args.models, gpu_id=args.gpu_id)
@@ -192,7 +226,13 @@ def main(argv: list[str] | None = None) -> int:
     poser = PoseEstimator(cfg, str(Path(args.models) / "cigpose-m_coco-wholebody_256x192.onnx"))
     profile = gp.GendProfile(num_frames=args.num_frames)
     req = CropRequest(Path(args.video), Path(args.out_dir), Path(args.root), profile)
-    sidecar = extract(req, detector, poser)
+    scorer = None
+    if args.quality:
+        from dardcollect.gend_quality import ofiq_scorer
+        from dardcollect.quality import load_models as load_quality_models
+
+        scorer = ofiq_scorer(load_quality_models(Path(args.models), args.gpu_id))
+    sidecar = extract(req, detector, poser, scorer)
     print(sidecar)
     return 0
 
