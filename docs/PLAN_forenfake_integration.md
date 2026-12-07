@@ -1,6 +1,6 @@
 # Plan: DARDcollect as the preprocessing service of the ForenFake chain
 
-Status: **proposal, on branch `feat/forenfake-integration`, not approved, nothing implemented.** Nothing here changes the batch pipeline on `main`.
+Status: **in execution on branch `feat/forenfake-integration` (the user asked on 2026-12-07 for the whole plan to be executed, which is taken as approval to start; the order and the progress are in section 10).** Nothing here changes the batch pipeline on `main`.
 Written 2026-12-07 together with the ForenFake side: `forenfake/docs/DETECTOR-PLAN.md` (the detector), `forenfake/docs/8-KAFKA-PROTOCOL.md` (the contract) and `forenfake/docs/SIBLINGS.md`.
 Items marked `[TO CONFIRM]` need a decision or a fact that is not in the repositories.
 
@@ -193,3 +193,15 @@ What is new for the service mode:
 6. Who sends the interface feedback (section 6) to the platform and UI team, and by when? It should precede the freeze of the service contract in P4.
 7. The missing "choose the person" step (row 7 of section 6) changes the case flow: do you want it raised with the UI team as a requirement?
 8. Provenance (section 7): ~~input hash required in service mode~~ answered 2026-12-07: yes. Contract ownership clarified 2026-12-07: each piece owns what it writes and this repository owns the base. Retention and access rules of the biometric metadata: delegated to the assistant, provisionally the most restrictive rule (same access as the media, references not values in messages, retention tied to the case); to be confirmed with the data-protection officer.
+
+## 10. Progress log
+
+Baseline of the gates on this branch, recorded 2026-12-07 on Windows before any change of this plan (P0 criterion):
+ruff check and format, import-linter, `quality_gates.py` and `validate_harness.py` green; `ty` 4 errors and pytest 3 failures, all Windows-only and in tests (the Unix `resource` module, CRLF in a config-hash test), fixed in `eaa4b26` (pytest then 346 passed, 1 skipped);
+objective gate (fresh): pipeline EXIT 0 and golden 0 hard-fail (about 2.3 minutes, RTX 4060). Linux was not exercised.
+
+| Phase | Date | State | Evidence |
+|---|---|---|---|
+| P0 intake and baseline | 2026-12-07 | done | baseline above; design docs [DESIGN_gend_profile.md](DESIGN_gend_profile.md), [DESIGN_equivalence_study.md](DESIGN_equivalence_study.md), [DESIGN_preprocessing_service.md](DESIGN_preprocessing_service.md), [PROVENANCE-CONTRACT.md](PROVENANCE-CONTRACT.md) |
+| PT base contract | 2026-12-07 | **partly done**: contract, four schemas, verifier and negative tests exist (`9f2edd2`); no writer emits the new fields yet and layers 2 and 3 are validated on synthetic chains only | `tests/test_provenance_contract.py` |
+| P1 baseline without RetinaFace | 2026-12-07 | **partly done**: profile specification and study protocol written; **blocked on the user** for raw Celeb-DF and DFFD data (not found on this machine), the thesis extraction command and the acceptance threshold | section 5 P1 criterion needs all three |
