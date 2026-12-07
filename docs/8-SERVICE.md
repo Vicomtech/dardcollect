@@ -55,6 +55,10 @@ Messages refused before a request exists go to the dead letter: `not valid JSON`
 
 Run: `python -m dardcollect.service` (needs `confluent-kafka`, which is not in `uv.lock`: the image installs it with a pinned `pip install`).
 
-## 3. Safety
+## 3. Image
+
+`docker/Dockerfile` builds one image for GPU and CPU: the CUDA and TensorRT libraries are Python wheels in `uv.lock`, so the image needs only the host's NVIDIA driver (`docker run --gpus all`); without a GPU the models fall back to the CPU (a fallback already approved in `AGENTS.md`). It runs as a non-root user, keeps the handled ids and the heartbeat in `/state` and reads and writes the provenance root in `/data`. `confluent-kafka` is installed by a pinned `uv pip install` because it is not in `uv.lock`. The health check is `python -m dardcollect.service health`: it passes when the daemon touched its heartbeat in the last two minutes.
+
+## 4. Safety
 
 The media volume is only read (a test compares the hashes of the media and the folder listing before and after). Paths are relative, plain and confined to the root. A file over the size or frame limits, a hash that does not match the one recorded at ingest, a corrupt video and a video with no face are errors, never a crop and never a guess. Biometric data (faces, landmarks) stay on the shared volume and never travel in a message or a log: the response holds references and hashes only.

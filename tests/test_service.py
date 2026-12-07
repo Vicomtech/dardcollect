@@ -282,3 +282,21 @@ def test_envelope_vectors_parse_and_fail_as_the_detector_expects():
         with pytest.raises(kit.EnvelopeError) as err:
             kit.decode(raw)
         assert str(err.value) == case["reason"]
+
+
+def test_health_passes_with_a_fresh_heartbeat_and_fails_without_one(tmp_path):
+    import os
+    import time
+
+    from dardcollect.service import __main__ as entry
+    from dardcollect.service.daemon import HEARTBEAT, HEARTBEAT_MAX_AGE_S
+
+    settings = Settings(root=tmp_path, state_dir=tmp_path / "state")
+    settings.state_dir.mkdir()
+    assert entry.health(settings) == 1
+    beat = settings.state_dir / HEARTBEAT
+    beat.touch()
+    assert entry.health(settings) == 0
+    old = time.time() - HEARTBEAT_MAX_AGE_S - 5
+    os.utime(beat, (old, old))
+    assert entry.health(settings) == 1

@@ -1,0 +1,15 @@
+.venv
+.git
+.github
+.claude
+.kilo
+.agents
+DARD
+DARD_test
+snapshots
+tests
+docs
+viewer
+js
+**/__pycache__
+*.log

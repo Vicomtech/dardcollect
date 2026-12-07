@@ -21,6 +21,8 @@ from dardcollect.service import kit
 from dardcollect.service.settings import Settings, Topics
 
 log = logging.getLogger("dardcollect.service")
+HEARTBEAT = "heartbeat"
+HEARTBEAT_MAX_AGE_S = 120
 NIL_UUID = "00000000-0000-0000-0000-000000000000"
 QUEUED, STARTED, PROCESSING, COMPLETED, ERROR = (
     "QUEUED",
@@ -143,7 +145,14 @@ class PreprocessingService:
         """Run until ``stop`` is set; the request in progress always finishes first."""
         while not stop.is_set():
             self.step(poll)
+            self.beat()
         self.consumer.close()
+
+    def beat(self) -> None:
+        """Touch the heartbeat file; the container health check reads its age."""
+        path = self.settings.state_dir / HEARTBEAT
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
 
 
 def _is_uuid(value: str) -> bool:

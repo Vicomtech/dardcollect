@@ -1,15 +1,17 @@
-"""``python -m dardcollect.service``: the preprocessing daemon on Kafka (environment only)."""
+"""``python -m dardcollect.service [serve|health]``: the preprocessing daemon on Kafka."""
 
 from __future__ import annotations
 
+import argparse
 import logging
 import os
 import signal
 import threading
+import time
 from pathlib import Path
 
 from dardcollect.service import kit
-from dardcollect.service.daemon import PreprocessingService
+from dardcollect.service.daemon import HEARTBEAT, HEARTBEAT_MAX_AGE_S, PreprocessingService
 from dardcollect.service.settings import Settings, Topics
 
 
@@ -26,7 +28,18 @@ def load_models(settings: Settings) -> tuple:
     return detector, poser
 
 
-def main() -> int:
+def health(settings: Settings) -> int:
+    """Exit 0 when the daemon touched its heartbeat recently; used by the container health check."""
+    beat = settings.state_dir / HEARTBEAT
+    return 0 if beat.is_file() and time.time() - beat.stat().st_mtime <= HEARTBEAT_MAX_AGE_S else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="dardcollect.service")
+    ap.add_argument("command", nargs="?", choices=["serve", "health"], default="serve")
+    args = ap.parse_args(argv)
+    if args.command == "health":
+        return health(Settings.from_env())
     logging.basicConfig(
         level=os.environ.get("DARDCOLLECT_SERVICE_LOG_LEVEL", "INFO"),
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
