@@ -97,6 +97,13 @@ Alignment function (5 landmarks, template, scale 1.3, 256), landmark source behi
 OFIQ and MagFace for every exported frame, joined by `frame_index`; contract test with ForenFake's adapter on a real output sample.
 **Done when** `forenfake/forenfake/adapters/dardcollect.py` reads the new sidecars without change, or with a stated change on both sides.
 
+### PF. Interface feedback to the platform and UI team (3 days, after P3)
+The mockups (`03-prototypes`, screens 04 case detail and 05 analysis) show what the interface expects from import and preprocessing; some expectations need outputs this service does not produce yet, so the feedback precedes the freeze of the service contract in P4.
+It needs a real run (a video with quality on the same frames, P3) so that the screens carry true values. Content and method: section 6.
+- Deliverable: a Word document in `docs/feedback/` of this branch (annotated screenshots, one table per screen, proposed screens), generated with ForenFake's `feedback` extra (`forenfake/docs/feedback/ui-2026-12`); only the outputs (docx, images) are committed here, so `uv.lock` and the dependencies of this repository do not change.
+- The user sends it; nothing is sent from here.
+- **Done when** every row of section 6 has a status (fits, small change, missing, decided elsewhere) and an owner, and the contract consequences are in the P4 task list.
+
 ### P4. The service (5 days)
 On-demand entry point for one file and profile; Kafka daemon (`preprocessing_request`), in-memory broker for tests (as ForenFake's), idempotence, restart safety, dead letter, progress; shared-volume reader (read-only media) and writer (temporary name then rename), confined paths; limits (file size, duration, frames, time); one GPU job at a time; audit with hashes; environment variables documented and checked by a docs test; security tests.
 **Done when** the in-memory tests cover order, errors, restart and duplicates, and a Docker Kafka test passes locally.
@@ -113,9 +120,31 @@ Compose test: media file, preprocessing, detector, ForenFake answer, on a small 
 ### P7. Hardening and release (3 days)
 Load test, `pip-audit`, failure injection (GPU out of memory, corrupt video, broker down), operations guide, release notes, a requirement-by-requirement audit like ForenFake's.
 
-About 24.5 days for P0 to P7. If the equivalence study fails, add the time of recalibrating ForenFake on the new crops.
+About 27.5 days for P0 to P7 including PF. If the equivalence study fails, add the time of recalibrating ForenFake on the new crops.
 
-## 6. Risks
+## 6. Interface feedback: what the mockups ask of import and preprocessing
+
+Screens: **04 case detail** (*Add resource* "only ingests it into the case: a SHA-256 hash and a chain-of-custody timestamp are recorded, the original is never altered"; per-resource states *Not analyzed*, *Analyzing...*, *Assessment ready*)
+and **05 analysis** (operating conditions panel, an evidence viewer with marks on the media, explainable indicators, a frozen configuration). Requirement codes are those of the RIG (`04-detector-rig`).
+
+| # | The interface shows or requires | What this service must supply | Today | Proposal and owner |
+|---|---|---|---|---|
+| 1 | Ingest with SHA-256 and custody timestamp, the original never altered (04) | verify the hash of the file it reads, echo `input_sha256` in every sidecar and response, never write into the media folder | FAIR sidecars with UUID chain and a `producer` block; no input hash echoed `[TO CONFIRM]` | the platform hashes on upload; this service verifies and echoes it; the media volume is mounted read-only and a test proves nothing is written there |
+| 2 | Upload in several formats, batch upload queued (VNF2, VNF3, IMNF-02, IMNF-03) | accepted formats list, a clear per-format error, a queue with limits | batch over a corpus, no per-request queue | P4: format list and limits in the response; one GPU job at a time, queue position in progress events |
+| 3 | Per-resource states and progress (04) | progress events per stage (decode, person detection, face tracking, crops, quality) with a percentage | per-stage CSV logs only | P4: progress body as in the platform's draft (`progress_type`, `queue_position`, `progress`) |
+| 4 | Define video segments and analyse each (VF21, VF23 MUST; AUD-006 for audio) | crops and quality per requested segment, keys that carry original frame and time | whole clips | optional `params.segments`; `frames.json` maps position to original frame and time |
+| 5 | Operating conditions panel; insufficient-quality outcome (05; IMF-12 MUST) | the **measurements** per frame and per file (OFIQ unified score, sharpness, compression artefacts, pose, occlusion; MagFace) so the UI can draw quality over time | OFIQ 7-D and MagFace on a stride | P3: quality on every exported frame. This service gives measurements, **never a verdict**: ForenFake sets no quality thresholds and the rule that decides "inconclusive" is open (`[TO CONFIRM]` with the partners). The UI needs plain-language names for each measure |
+| 6 | Evidence viewer with marks on the media (05) | per frame: face boxes, landmarks and track id, so the UI can overlay them; a crop gallery | boxes and keypoints in sidecars, no viewer contract | a `faces.json` per file (bbox, five landmarks, track id, per frame). The mockups do not show it: propose a crop gallery screen |
+| 7 | *Which person is analysed*: a video can hold several faces | the list of face tracks with a preview and an id, and the chosen track in the request | person clips and tracker exist; no selection in the mockups | **missing in the mockups**: add a "choose the person" step before analysis; default behaviour (largest face, as the thesis did) stated and recorded |
+| 8 | File metadata on import, timestamps, device, formats (GEN-026 COULD) | extracted metadata (container, codec, resolution, duration, EXIF where present) | partly in the FAIR sidecar | an `ffprobe` and EXIF block in the response; location data filtered unless the case needs it `[TO CONFIRM]` (privacy) |
+| 9 | Video with audio: extract audio and video as separate samples, analyse only one (AUD-001, AUD-003, AUD-004 MUST) | a WAV for the audio chain (16 kHz mono) beside the video crops | `extract_audio_from_clips` exists (batch) | expose it in the service: one request, two outputs, so the audio detector chain starts from the same file |
+| 10 | Reference samples (the `reference` flag of a file in the request) | process the reference with **the same profile** as the questioned file | n/a | enforce by design: one profile id per request, recorded in the response; mixed profiles are refused |
+| 11 | "A result within a reasonable timeframe" (VNF1, IMNF-01 SHOULD) | expected duration per minute of video | not measured per request | measure on GPU and CPU in P4 and P6 and report it |
+| 12 | A frozen configuration that a re-run must reproduce (05) | configuration hash and model versions in the response | `producer` block has commit, config hash and models | echo it in the response; determinism test on the profile |
+
+The contract consequences that follow (to P4): `input_sha256` echoed, `faces.json` and `frames.json`, quality on every exported frame, optional `params.segments` and `track_id`, progress stages, the profile id on every file, and the metadata block. Each is added to the proposal of section 4 and to ForenFake's `docs/8-KAFKA-PROTOCOL.md` first.
+
+## 7. Risks
 
 | Risk | Consequence | Mitigation |
 |---|---|---|
@@ -127,10 +156,12 @@ About 24.5 days for P0 to P7. If the equivalence study fails, add the time of re
 | GPU only on some machines | slow or impossible CI for the GPU path | CPU image for tests, GPU gates manual |
 | Changing the sidecar schema breaks ForenFake's reader | silent loss of quality data | decision 7: contract test in both repositories, `schema_version` bump |
 
-## 7. Decisions needed
+## 8. Decisions needed
 
 1. Are the raw Celeb-DF and DFFD data (or a sample) available on this machine, and where? Who can tell the exact extraction command of the thesis?
 2. Option A (RetinaFace) or B (CigPose landmarks) as the starting point? A reproduces the thesis exactly but needs a weights-licence check.
 3. Is preprocessing part of the online flow (service with Kafka) or only an offline curation tool? It decides whether P4 is needed for the platform or only for the demo.
 4. The equivalence threshold of P2: the proposal is "the Cllr of the existing calibrations stays within its bootstrap interval"; do you want something stricter?
 5. Where do the three services run in the first deployment (same host with a shared disk, or separate), and is a GPU available there?
+6. Who sends the interface feedback (section 6) to the platform and UI team, and by when? It should precede the freeze of the service contract in P4.
+7. The missing "choose the person" step (row 7 of section 6) changes the case flow: do you want it raised with the UI team as a requirement?
