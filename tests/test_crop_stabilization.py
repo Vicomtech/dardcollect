@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import cv2
 import numpy as np
+import pytest
 
 
 def _load_module(name: str, rel_path: str):
@@ -355,8 +356,7 @@ def test_video_sidecar_schema_requires_the_exact_render_quad():
 
 
 def test_two_pass_render_bounded_memory(tmp_path):
-    import resource
-    import sys
+    resource = pytest.importorskip("resource")  # Unix only: skipped on Windows
 
     n_frames = 300
     video = tmp_path / "big.mp4"

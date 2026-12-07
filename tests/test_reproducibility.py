@@ -18,7 +18,7 @@ def _reset_caches():
 
 def test_config_sha256_hashes_the_env_config(tmp_path, monkeypatch):
     cfg = tmp_path / "c.yaml"
-    cfg.write_text("a: 1\n", encoding="utf-8")
+    cfg.write_bytes(b"a: 1\n")  # bytes: write_text writes CRLF on Windows
     monkeypatch.setenv("DARDCOLLECT_CONFIG", str(cfg))
     _reset_caches()
 
@@ -37,7 +37,7 @@ def test_producer_block_uses_commit_override(monkeypatch):
 
 def test_add_fair_metadata_injects_and_validates_producer(tmp_path, monkeypatch):
     cfg = tmp_path / "c.yaml"
-    cfg.write_text("x: 1\n", encoding="utf-8")
+    cfg.write_bytes(b"x: 1\n")
     monkeypatch.setenv("DARDCOLLECT_CONFIG", str(cfg))
     monkeypatch.setenv("DARD_PIPELINE_COMMIT", "deadbee")
     _reset_caches()
