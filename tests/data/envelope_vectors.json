@@ -1,0 +1,343 @@
+{
+ "note": "Envelope test vectors shared by the detector and the DARDcollect service (same content in both repositories). A valid vector parses; an invalid one is refused with the stated reason. Reasons never echo content.",
+ "valid": [
+  {
+   "name": "basic",
+   "envelope": {
+    "header": {
+     "message_id": "00000000-0000-4000-8000-000000000001",
+     "correlation_id": null,
+     "case_id": "00000000-0000-4000-8000-000000000002",
+     "created_at": 1780000000,
+     "created_by": "ui",
+     "message_type": {
+      "generator_type": "USER",
+      "entity": "video",
+      "event": "CREATE"
+     },
+     "body_schema_version": 1
+    },
+    "body": {
+     "analysis_id": "00000000-0000-4000-8000-000000000003"
+    }
+   }
+  },
+  {
+   "name": "with correlation",
+   "envelope": {
+    "header": {
+     "message_id": "00000000-0000-4000-8000-000000000001",
+     "correlation_id": "00000000-0000-4000-8000-000000000003",
+     "case_id": "00000000-0000-4000-8000-000000000002",
+     "created_at": 1780000000,
+     "created_by": "ui",
+     "message_type": {
+      "generator_type": "USER",
+      "entity": "video",
+      "event": "CREATE"
+     },
+     "body_schema_version": 1
+    },
+    "body": {
+     "analysis_id": "00000000-0000-4000-8000-000000000003"
+    }
+   }
+  },
+  {
+   "name": "tool response",
+   "envelope": {
+    "header": {
+     "message_id": "00000000-0000-4000-8000-000000000001",
+     "correlation_id": null,
+     "case_id": "00000000-0000-4000-8000-000000000002",
+     "created_at": 1780000000,
+     "created_by": "ui",
+     "message_type": {
+      "generator_type": "TOOL",
+      "entity": "video",
+      "event": "CREATE"
+     },
+     "body_schema_version": 1
+    },
+    "body": {
+     "analysis_id": "00000000-0000-4000-8000-000000000003"
+    }
+   }
+  },
+  {
+   "name": "unknown body fields are kept",
+   "envelope": {
+    "header": {
+     "message_id": "00000000-0000-4000-8000-000000000001",
+     "correlation_id": null,
+     "case_id": "00000000-0000-4000-8000-000000000002",
+     "created_at": 1780000000,
+     "created_by": "ui",
+     "message_type": {
+      "generator_type": "USER",
+      "entity": "video",
+      "event": "CREATE"
+     },
+     "body_schema_version": 1
+    },
+    "body": {
+     "analysis_id": "00000000-0000-4000-8000-000000000003",
+     "extra": {
+      "a": 1
+     }
+    }
+   }
+  }
+ ],
+ "invalid": [
+  {
+   "name": "not an object",
+   "raw": "[1,2]",
+   "reason": "envelope needs 'header' and 'body'"
+  },
+  {
+   "name": "no body",
+   "envelope": {
+    "header": {
+     "message_id": "00000000-0000-4000-8000-000000000001",
+     "correlation_id": null,
+     "case_id": "00000000-0000-4000-8000-000000000002",
+     "created_at": 1780000000,
+     "created_by": "ui",
+     "message_type": {
+      "generator_type": "USER",
+      "entity": "video",
+      "event": "CREATE"
+     },
+     "body_schema_version": 1
+    }
+   },
+   "reason": "envelope needs 'header' and 'body'"
+  },
+  {
+   "name": "bad json",
+   "raw": "{nope",
+   "reason": "not valid JSON"
+  },
+  {
+   "name": "bad generator",
+   "envelope": {
+    "header": {
+     "message_id": "00000000-0000-4000-8000-000000000001",
+     "correlation_id": null,
+     "case_id": "00000000-0000-4000-8000-000000000002",
+     "created_at": 1780000000,
+     "created_by": "ui",
+     "message_type": {
+      "generator_type": "BOT",
+      "entity": "video",
+      "event": "CREATE"
+     },
+     "body_schema_version": 1
+    },
+    "body": {
+     "analysis_id": "00000000-0000-4000-8000-000000000003"
+    }
+   },
+   "reason": "header field generator_type is invalid"
+  },
+  {
+   "name": "bad event",
+   "envelope": {
+    "header": {
+     "message_id": "00000000-0000-4000-8000-000000000001",
+     "correlation_id": null,
+     "case_id": "00000000-0000-4000-8000-000000000002",
+     "created_at": 1780000000,
+     "created_by": "ui",
+     "message_type": {
+      "generator_type": "USER",
+      "entity": "video",
+      "event": "EXPLODE"
+     },
+     "body_schema_version": 1
+    },
+    "body": {
+     "analysis_id": "00000000-0000-4000-8000-000000000003"
+    }
+   },
+   "reason": "header field event or entity is invalid"
+  },
+  {
+   "name": "empty entity",
+   "envelope": {
+    "header": {
+     "message_id": "00000000-0000-4000-8000-000000000001",
+     "correlation_id": null,
+     "case_id": "00000000-0000-4000-8000-000000000002",
+     "created_at": 1780000000,
+     "created_by": "ui",
+     "message_type": {
+      "generator_type": "USER",
+      "entity": "",
+      "event": "CREATE"
+     },
+     "body_schema_version": 1
+    },
+    "body": {
+     "analysis_id": "00000000-0000-4000-8000-000000000003"
+    }
+   },
+   "reason": "header field event or entity is invalid"
+  },
+  {
+   "name": "schema version 2",
+   "envelope": {
+    "header": {
+     "message_id": "00000000-0000-4000-8000-000000000001",
+     "correlation_id": null,
+     "case_id": "00000000-0000-4000-8000-000000000002",
+     "created_at": 1780000000,
+     "created_by": "ui",
+     "message_type": {
+      "generator_type": "USER",
+      "entity": "video",
+      "event": "CREATE"
+     },
+     "body_schema_version": 2
+    },
+    "body": {
+     "analysis_id": "00000000-0000-4000-8000-000000000003"
+    }
+   },
+   "reason": "header field body_schema_version is invalid"
+  },
+  {
+   "name": "negative created_at",
+   "envelope": {
+    "header": {
+     "message_id": "00000000-0000-4000-8000-000000000001",
+     "correlation_id": null,
+     "case_id": "00000000-0000-4000-8000-000000000002",
+     "created_at": -1,
+     "created_by": "ui",
+     "message_type": {
+      "generator_type": "USER",
+      "entity": "video",
+      "event": "CREATE"
+     },
+     "body_schema_version": 1
+    },
+    "body": {
+     "analysis_id": "00000000-0000-4000-8000-000000000003"
+    }
+   },
+   "reason": "header field created_at is invalid"
+  },
+  {
+   "name": "bool created_at",
+   "envelope": {
+    "header": {
+     "message_id": "00000000-0000-4000-8000-000000000001",
+     "correlation_id": null,
+     "case_id": "00000000-0000-4000-8000-000000000002",
+     "created_at": true,
+     "created_by": "ui",
+     "message_type": {
+      "generator_type": "USER",
+      "entity": "video",
+      "event": "CREATE"
+     },
+     "body_schema_version": 1
+    },
+    "body": {
+     "analysis_id": "00000000-0000-4000-8000-000000000003"
+    }
+   },
+   "reason": "header field created_at is invalid"
+  },
+  {
+   "name": "no created_by",
+   "envelope": {
+    "header": {
+     "message_id": "00000000-0000-4000-8000-000000000001",
+     "correlation_id": null,
+     "case_id": "00000000-0000-4000-8000-000000000002",
+     "created_at": 1780000000,
+     "created_by": "",
+     "message_type": {
+      "generator_type": "USER",
+      "entity": "video",
+      "event": "CREATE"
+     },
+     "body_schema_version": 1
+    },
+    "body": {
+     "analysis_id": "00000000-0000-4000-8000-000000000003"
+    }
+   },
+   "reason": "header field created_by is invalid"
+  },
+  {
+   "name": "bad message_id",
+   "envelope": {
+    "header": {
+     "message_id": "x",
+     "correlation_id": null,
+     "case_id": "00000000-0000-4000-8000-000000000002",
+     "created_at": 1780000000,
+     "created_by": "ui",
+     "message_type": {
+      "generator_type": "USER",
+      "entity": "video",
+      "event": "CREATE"
+     },
+     "body_schema_version": 1
+    },
+    "body": {
+     "analysis_id": "00000000-0000-4000-8000-000000000003"
+    }
+   },
+   "reason": "header field message_id is not a UUID"
+  },
+  {
+   "name": "bad case_id",
+   "envelope": {
+    "header": {
+     "message_id": "00000000-0000-4000-8000-000000000001",
+     "correlation_id": null,
+     "case_id": "x",
+     "created_at": 1780000000,
+     "created_by": "ui",
+     "message_type": {
+      "generator_type": "USER",
+      "entity": "video",
+      "event": "CREATE"
+     },
+     "body_schema_version": 1
+    },
+    "body": {
+     "analysis_id": "00000000-0000-4000-8000-000000000003"
+    }
+   },
+   "reason": "header field case_id is not a UUID"
+  },
+  {
+   "name": "bad correlation",
+   "envelope": {
+    "header": {
+     "message_id": "00000000-0000-4000-8000-000000000001",
+     "correlation_id": "x",
+     "case_id": "00000000-0000-4000-8000-000000000002",
+     "created_at": 1780000000,
+     "created_by": "ui",
+     "message_type": {
+      "generator_type": "USER",
+      "entity": "video",
+      "event": "CREATE"
+     },
+     "body_schema_version": 1
+    },
+    "body": {
+     "analysis_id": "00000000-0000-4000-8000-000000000003"
+    }
+   },
+   "reason": "header field correlation_id is not a UUID"
+  }
+ ]
+}

@@ -1,0 +1,103 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://detector-project.eu/preprocessing/response_body/1.0",
+  "title": "Body of the preprocessing_response message (version 1.0)",
+  "description": "Owned by the DARDcollect service. One response per request. Paths are relative to the provenance root. The platform passes crop_set references on to the detector.",
+  "type": "object",
+  "required": [
+    "analysis_id",
+    "error",
+    "tool_name",
+    "tool_version"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "analysis_id": {
+      "type": "string"
+    },
+    "error": {
+      "type": "boolean"
+    },
+    "message": {
+      "type": "string"
+    },
+    "tool_name": {
+      "type": "string"
+    },
+    "tool_version": {
+      "type": "string"
+    },
+    "preprocessing_analysis_file_id": {
+      "type": "string"
+    },
+    "analysis_results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file_path",
+          "input_sha256",
+          "profile",
+          "frames_file_id",
+          "sidecar_file_ids",
+          "crop_file_ids",
+          "quality_file_ids"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file_path": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "boolean"
+          },
+          "input_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "profile": {
+            "type": "string"
+          },
+          "frames_file_id": {
+            "type": "string"
+          },
+          "sidecar_file_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "crop_file_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "quality_file_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Empty until quality is exported for the same frames (plan phase P3)."
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "error": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "message"
+        ]
+      }
+    }
+  ]
+}

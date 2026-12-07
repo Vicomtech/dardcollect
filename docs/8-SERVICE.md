@@ -1,0 +1,60 @@
+# The preprocessing service
+
+Status: implemented 2026-12-07 on branch `feat/forenfake-integration` (phase P4 of [PLAN_forenfake_integration.md](PLAN_forenfake_integration.md)); not part of the batch pipeline. Topic names and message bodies are our proposal `[TO CONFIRM]` with ENG. Design: [DESIGN_preprocessing_service.md](DESIGN_preprocessing_service.md).
+
+One request is one or more media files of one case. For each file the service selects 32 evenly spaced frames, finds the largest face with its own detections, cuts the `gend` crop (the profile the detector expects, see [DESIGN_gend_profile.md](DESIGN_gend_profile.md)) and writes the crops and a `crop_set.json` sidecar. It then writes one `preprocessing_analysis.json` for the request. All of it follows the [provenance contract](PROVENANCE-CONTRACT.md): the input hash is verified and echoed, every crop carries its SHA-256, and `python -m dardcollect.trace_verify` walks from the request record down to the crops and the input video.
+
+```mermaid
+sequenceDiagram
+  participant P as Platform
+  participant S as DARDcollect service
+  participant V as Shared volume
+  P->>S: preprocessing_request (analysis_id, requested_tools, file_list)
+  S-->>P: preprocessing_ack, preprocessing_progress QUEUED, STARTED, PROCESSING
+  S->>V: read the media (read-only)
+  S->>V: write crops, crop_set.json and preprocessing_analysis.json
+  S-->>P: preprocessing_response (references only, case as key)
+  S-->>P: preprocessing_progress COMPLETED
+  P->>P: pass the crop_set.json references on to the detector
+```
+
+## 1. Messages
+
+| Topic | Direction | Message type | Body |
+|---|---|---|---|
+| `preprocessing_request` | in | `USER` or `SYSTEM`, `video`, `CREATE` | `analysis_id`; `requested_tools` (one named `face_crops`); `file_list` (1 to 8 entries: `path` relative to the root, `reference`, optional `sha256` recorded at ingest); optional `params.profile` (`gend`) and `params.num_frames` (1 to 128, default 32) |
+| `preprocessing_ack` | out | `TOOL.video.STARTED` | `case_id`, `analysis_id` |
+| `preprocessing_progress` | out | `TOOL.video.UPDATE` | `analysis_id`, `progress_type` (`QUEUED`, `STARTED`, `PROCESSING`, `COMPLETED`, `ERROR`), `queue_position`, `progress` |
+| `preprocessing_response` | out | `TOOL.video.CREATE` | [`contracts/service/preprocessing_response_body.schema.json`](../contracts/service/preprocessing_response_body.schema.json) |
+| `preprocessing_dead_letter` | out | a note, not an envelope | `reason`, `size`, `sha256`, `created_at`; never the content |
+
+The case is the Kafka key of every message the service publishes; `correlation_id` is the request's `message_id`. Delivery is at least once: the record is committed after the answer is published, handled message ids are stored on disk and a redelivery is skipped. A crash between publishing and recording the id can repeat an answer once, so readers key on `analysis_id`. Requests are served one at a time, in arrival order.
+
+Each result entry carries `file_path`, `reference`, `input_sha256`, `profile`, `frames_file_id` (the crop set, which maps position to original frame), `sidecar_file_ids`, `crop_file_ids` and `quality_file_ids` (empty until quality is exported for the same frames). The response also names `preprocessing_analysis_file_id`.
+
+Errors, as the `message` of an `error: true` response (no path, no content): `the analysis id is not a valid UUID`, `this service offers the tool 'face_crops' only`, `file_list must hold between 1 and 8 files`, `every entry of file_list must be an object`, `the file path is not valid`, `the file hash is not a SHA-256`, `the profile '<p>' is not available`, `params.num_frames must be an integer`, `params.num_frames must be between 1 and 128`, `a file of the request is not available`, `a file of the request is larger than the allowed size`, `a file of the request does not match the hash recorded at ingest`, `the video cannot be read`, `the video has no frames`, `the video has more frames than allowed`, `the time limit was exceeded`, `no frame of the video gave a face crop`, `internal error while preparing the resource`.
+Messages refused before a request exists go to the dead letter: `not valid JSON`, `message too large`, `envelope needs 'header' and 'body'`, an invalid header field, `unexpected topic or message type`.
+
+## 2. Configuration (environment variables only)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DARDCOLLECT_SERVICE_ROOT` | required | the provenance root, the shared volume; every path in a request and in a sidecar is relative to it |
+| `DARDCOLLECT_SERVICE_OUTPUT_SUBDIR` | `preprocessing` | folder under the root where outputs are written; the media is never written |
+| `DARDCOLLECT_SERVICE_STATE_DIR` | `state` | handled message ids; not on the shared volume |
+| `DARDCOLLECT_SERVICE_MODELS_DIR` | the library's `models` folder | folder with the ONNX models of the person detector and the pose estimator |
+| `DARDCOLLECT_SERVICE_GPU_ID` | `0` | GPU used by the models |
+| `DARDCOLLECT_SERVICE_MAX_FILE_MB` | `2048` | largest input file accepted |
+| `DARDCOLLECT_SERVICE_MAX_FRAMES` | `200000` | most frames a video may have |
+| `DARDCOLLECT_SERVICE_TIME_LIMIT_S` | `1800` | longest a file may take; then the request is an error |
+| `DARDCOLLECT_SERVICE_KAFKA_BOOTSTRAP` | none | broker address; required to serve |
+| `DARDCOLLECT_SERVICE_KAFKA_GROUP` | `dardcollect-service` | consumer group; one consumer per group |
+| `DARDCOLLECT_SERVICE_TOPIC_PREFIX` | empty | put in front of every topic name |
+| `DARDCOLLECT_SERVICE_CREATED_BY` | `dardcollect-service` | `created_by` of the messages it publishes |
+| `DARDCOLLECT_SERVICE_LOG_LEVEL` | `INFO` | log level |
+
+Run: `python -m dardcollect.service` (needs `confluent-kafka`, which is not in `uv.lock`: the image installs it with a pinned `pip install`).
+
+## 3. Safety
+
+The media volume is only read (a test compares the hashes of the media and the folder listing before and after). Paths are relative, plain and confined to the root. A file over the size or frame limits, a hash that does not match the one recorded at ingest, a corrupt video and a video with no face are errors, never a crop and never a guess. Biometric data (faces, landmarks) stay on the shared volume and never travel in a message or a log: the response holds references and hashes only.
