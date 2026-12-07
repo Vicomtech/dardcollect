@@ -1,0 +1,227 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://detector-project.eu/provenance/preprocessing_analysis/1.0",
+  "title": "preprocessing_analysis sidecar (version 1.0)",
+  "description": "One per preprocessing request. Written by the DARDcollect service. Layer 1 of docs/PROVENANCE-CONTRACT.md: the base fields plus the request-level record.",
+  "type": "object",
+  "required": [
+    "uuid",
+    "schema_version",
+    "artifact_type",
+    "created_at",
+    "producer",
+    "input",
+    "profile",
+    "outputs",
+    "timings"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "@context": {
+      "type": "object"
+    },
+    "uuid": {
+      "$ref": "#/$defs/uuid"
+    },
+    "schema_version": {
+      "type": "string",
+      "enum": [
+        "1.0"
+      ]
+    },
+    "artifact_type": {
+      "type": "string",
+      "enum": [
+        "preprocessing_analysis"
+      ]
+    },
+    "created_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "producer": {
+      "$ref": "#/$defs/producer"
+    },
+    "analysis_id": {
+      "type": "string"
+    },
+    "case_id": {
+      "type": "string"
+    },
+    "message_id": {
+      "type": "string"
+    },
+    "input": {
+      "$ref": "#/$defs/source_link"
+    },
+    "profile": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "parameters": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outputs": {
+      "type": "array",
+      "description": "Every crop, frames file, faces file and quality file produced, each with the uuid of its own sidecar and its SHA-256.",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/output"
+      }
+    },
+    "timings": {
+      "type": "object",
+      "required": [
+        "started_at",
+        "finished_at"
+      ],
+      "properties": {
+        "started_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "finished_at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "description": "ISO 8601 in UTC.",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|\\+00:00)$"
+    },
+    "path": {
+      "type": "string",
+      "description": "Relative POSIX path under the provenance root (the shared volume): no leading slash, no backslash, no drive letter, no '..'.",
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\\\:]+$"
+    },
+    "link": {
+      "type": "object",
+      "description": "A verifiable link to a parent artifact: its sidecar uuid, the file it describes and that file's SHA-256 (prov:wasDerivedFrom).",
+      "required": [
+        "uuid",
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "uuid": {
+          "$ref": "#/$defs/uuid"
+        },
+        "file": {
+          "$ref": "#/$defs/path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "additionalProperties": false
+    },
+    "source_link": {
+      "type": "object",
+      "description": "The evidence file ingested by the platform. It has no sidecar, so no uuid: file and SHA-256 only.",
+      "required": [
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "description": "A file this artifact produced, with its SHA-256, so a changed output is detected.",
+      "required": [
+        "file",
+        "sha256",
+        "role"
+      ],
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "role": {
+          "type": "string"
+        },
+        "uuid": {
+          "$ref": "#/$defs/uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "producer": {
+      "type": "object",
+      "description": "prov:wasGeneratedBy. DARDcollect's own block (pipeline_commit, config_sha256, models) is accepted as is; new layers also name the tool.",
+      "required": [
+        "tool_name",
+        "tool_version"
+      ],
+      "properties": {
+        "tool_name": {
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "pipeline_commit": {
+          "type": "string"
+        },
+        "config_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          }
+        },
+        "libraries": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

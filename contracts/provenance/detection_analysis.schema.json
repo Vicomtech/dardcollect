@@ -1,0 +1,277 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://detector-project.eu/provenance/detection_analysis/1.0",
+  "title": "detection_analysis sidecar (version 1.0)",
+  "description": "One per detection analysis. Written by the detector. Layer 2 of docs/PROVENANCE-CONTRACT.md. Owned by the detector repository, which keeps this file under schemas/; DARDcollect and ForenFake keep hashed copies. The base definitions are copied verbatim.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "uuid",
+    "schema_version",
+    "artifact_type",
+    "created_at",
+    "producer",
+    "parents",
+    "outputs",
+    "model",
+    "configuration_sha256",
+    "profile"
+  ],
+  "properties": {
+    "@context": {
+      "type": "object"
+    },
+    "uuid": {
+      "$ref": "#/$defs/uuid"
+    },
+    "created_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "producer": {
+      "$ref": "#/$defs/producer"
+    },
+    "analysis_id": {
+      "type": "string"
+    },
+    "case_id": {
+      "type": "string"
+    },
+    "message_id": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "string",
+      "enum": [
+        "1.0"
+      ]
+    },
+    "artifact_type": {
+      "type": "string",
+      "enum": [
+        "detection_analysis"
+      ]
+    },
+    "parents": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The crops (and their sidecars) that were embedded.",
+      "items": {
+        "$ref": "#/$defs/link"
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Embeddings, scores and model card, with SHA-256.",
+      "items": {
+        "$ref": "#/$defs/output"
+      }
+    },
+    "model": {
+      "type": "object",
+      "required": [
+        "backbone",
+        "weights_sha256",
+        "precision",
+        "embedding_dim"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "backbone": {
+          "type": "string"
+        },
+        "head": {
+          "type": "string"
+        },
+        "revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "weights_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "precision": {
+          "type": "string"
+        },
+        "embedding_dim": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "class_names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "device": {
+          "type": "string"
+        }
+      }
+    },
+    "configuration_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "profile": {
+      "type": "object",
+      "required": [
+        "expected",
+        "seen"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "expected": {
+          "type": "string",
+          "description": "The crop profile the model expects."
+        },
+        "seen": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The profiles of the crops given. The detector refuses any other than the expected one."
+        }
+      }
+    },
+    "low_landmarks_frames": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Frames flagged low_landmarks upstream, copied from the crop sidecars."
+    },
+    "operating_domain": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "description": "ISO 8601 in UTC.",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|\\+00:00)$"
+    },
+    "path": {
+      "type": "string",
+      "description": "Relative POSIX path under the provenance root (the shared volume): no leading slash, no backslash, no drive letter, no '..'.",
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\\\:]+$"
+    },
+    "link": {
+      "type": "object",
+      "description": "A verifiable link to a parent artifact: its sidecar uuid, the file it describes and that file's SHA-256 (prov:wasDerivedFrom).",
+      "required": [
+        "uuid",
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "uuid": {
+          "$ref": "#/$defs/uuid"
+        },
+        "file": {
+          "$ref": "#/$defs/path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "additionalProperties": false
+    },
+    "source_link": {
+      "type": "object",
+      "description": "The evidence file ingested by the platform. It has no sidecar, so no uuid: file and SHA-256 only.",
+      "required": [
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "description": "A file this artifact produced, with its SHA-256, so a changed output is detected.",
+      "required": [
+        "file",
+        "sha256",
+        "role"
+      ],
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "role": {
+          "type": "string"
+        },
+        "uuid": {
+          "$ref": "#/$defs/uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "producer": {
+      "type": "object",
+      "description": "prov:wasGeneratedBy. DARDcollect's own block (pipeline_commit, config_sha256, models) is accepted as is; new layers also name the tool.",
+      "required": [
+        "tool_name",
+        "tool_version"
+      ],
+      "properties": {
+        "tool_name": {
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "pipeline_commit": {
+          "type": "string"
+        },
+        "config_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          }
+        },
+        "libraries": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

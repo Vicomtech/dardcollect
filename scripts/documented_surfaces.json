@@ -8,6 +8,7 @@
     ".kilo": {"doc": "AGENTS.md", "token": ".kilo/"},
     ".vscode": {"doc": "AGENTS.md", "token": ".vscode/"},
     "configs": {"doc": "README.md", "token": "configs/"},
+    "contracts": {"doc": "docs/PROVENANCE-CONTRACT.md", "token": "contracts/provenance/"},
     "dardcollect": {"doc": "README.md", "token": "dardcollect/"},
     "docs": {"doc": "README.md", "token": "docs/"},
     "pipeline": {"doc": "README.md", "token": "pipeline/"},
