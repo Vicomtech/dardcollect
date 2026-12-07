@@ -211,3 +211,4 @@ objective gate (fresh): pipeline EXIT 0 and golden 0 hard-fail (about 2.3 minute
 | P4 service | 2026-12-07 | **done** (in-memory tests and a real Kafka test) | `423efd8`, `73054c9` |
 | P5 Docker and CI | 2026-12-07 | **partly done**: CPU image built and run in the chain test; GPU image not run; compose example is in the ForenFake repository (`deploy/chain`); `.gitlab-ci.yml` written, not run (needs login) | `1a5a1b0`, `Dockerfile.cpu` |
 | P6 chain end to end | 2026-12-07 | **done for the CPU path**: `scripts/chain_check.py` in ForenFake, CHAIN OK; P3 (quality on the same frames) and PT writers for OFIQ not done, so `quality_file_ids` is empty | |
+| GitLab CI | 2026-12-07 | **green** on `6a2d805` after two fixes (no NVIDIA wheels on the shared runner; a test that depended on directory order). The branch is pushed to GitHub (the canonical remote) and to the GitLab mirror | pipeline #3166375180 |
