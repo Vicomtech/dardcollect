@@ -109,7 +109,7 @@ def test_a_request_gets_crops_a_traceable_record_and_one_response_keyed_by_the_c
     assert len(report.sidecars) == 3 and report.verified_links == 2 + 2 + 16 + 2
     # the media volume is only read
     assert {p.name: _sha(p) for p in (env.root / "media").iterdir()} == media_before
-    assert [p.name for p in env.root.iterdir()] == ["media", "preprocessing"]
+    assert sorted(p.name for p in env.root.iterdir()) == ["media", "preprocessing"]
 
 
 def test_the_hash_recorded_at_ingest_is_checked_and_echoed(env):
