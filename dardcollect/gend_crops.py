@@ -175,13 +175,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--models", default=DEFAULT_MODELS_PATH)
     ap.add_argument("--gpu-id", type=int, default=0)
+    ap.add_argument("--num-frames", type=int, default=gp.GendProfile.num_frames)
     args = ap.parse_args(argv)
     cfg = DetectorConfig(0.5, 0.5, 3, 30, 0.3, models_path=args.models, gpu_id=args.gpu_id)
     detector = PersonDetector(
         cfg, str(Path(args.models) / "yolox_tiny_8xb8-300e_humanart-6f3252f9.onnx")
     )
     poser = PoseEstimator(cfg, str(Path(args.models) / "cigpose-m_coco-wholebody_256x192.onnx"))
-    req = CropRequest(Path(args.video), Path(args.out_dir), Path(args.root))
+    profile = gp.GendProfile(num_frames=args.num_frames)
+    req = CropRequest(Path(args.video), Path(args.out_dir), Path(args.root), profile)
     sidecar = extract(req, detector, poser)
     print(sidecar)
     return 0
