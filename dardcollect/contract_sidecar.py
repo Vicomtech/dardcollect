@@ -60,8 +60,12 @@ def base_fields(artifact_type: str) -> dict:
     }
 
 
+def load_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def load_schema(artifact_type: str) -> dict:
-    return json.loads((CONTRACTS_DIR / f"{artifact_type}.schema.json").read_text(encoding="utf-8"))
+    return load_json(CONTRACTS_DIR / f"{artifact_type}.schema.json")
 
 
 def write_sidecar(path: Path, data: dict) -> None:

@@ -64,7 +64,7 @@ def build_chain(root: Path) -> dict[str, Path]:
         crops.append((crop, side))
     pre = {
         **_base("preprocessing_analysis", "dardcollect"),
-        "input": {"file": "media/case.mp4", "sha256": _sha(media)},
+        "inputs": [{"file": "media/case.mp4", "sha256": _sha(media)}],
         "profile": {"id": "gend"},
         "outputs": [
             {
@@ -271,7 +271,7 @@ def test_the_source_evidence_file_is_hash_checked(chain):
     root, p = chain
     (root / "media" / "case.mp4").write_bytes(b"replaced evidence")
     (problem,) = tv.verify(p["pre"], root).problems
-    assert problem.kind == tv.HASH_MISMATCH and problem.link == "input"
+    assert problem.kind == tv.HASH_MISMATCH and problem.link == "inputs[0]"
 
 
 def test_the_verifier_is_a_single_standard_library_file():

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -39,6 +40,8 @@ class CropRequest:
     profile: gp.GendProfile = field(default_factory=gp.GendProfile)
     detection_threshold: float = 0.5
     keypoint_threshold: float = 0.3
+    max_frames: int | None = None  # refuse a video with more frames than this
+    time_limit_s: float | None = None  # stop with an error when the run takes longer
 
 
 def count_frames(video: Path) -> int:
@@ -89,13 +92,18 @@ def best_face(frame: np.ndarray, detector, poser, req: CropRequest):
 
 def extract(req: CropRequest, detector, poser) -> Path:
     """Write the crops and the sidecar; return the sidecar path. Raises ``CropError`` if no crop."""
+    started = time.monotonic()
     total = count_frames(req.video)
     if total < 1:
         raise CropError("the video has no frames")
+    if req.max_frames is not None and total > req.max_frames:
+        raise CropError("the video has more frames than allowed")
     ids = gp.select_frame_ids(total, req.profile.num_frames)
     req.out_dir.mkdir(parents=True, exist_ok=True)
     frames, skipped, outputs = [], [], []
     for index, frame in read_selected(req.video, set(ids)):
+        if req.time_limit_s is not None and time.monotonic() - started > req.time_limit_s:
+            raise CropError("the time limit was exceeded")
         found, reason = best_face(frame, detector, poser, req)
         aligned = gp.align(frame, found[0], req.profile) if found else None
         if aligned is None:

@@ -183,3 +183,18 @@ def test_the_tool_version_matches_pyproject():
         "version"
     ]
     assert cs.TOOL_VERSION == version
+
+
+def test_a_video_over_the_frame_limit_is_refused_before_any_detection(case):
+    root, video, out = case
+    req = gc.CropRequest(video, out, root, max_frames=FRAMES - 1)
+    with pytest.raises(gc.CropError, match="more frames than allowed"):
+        gc.extract(req, FakeDetector(), FakePoser())
+    assert not list(out.glob("*.png"))
+
+
+def test_the_time_limit_stops_the_run_with_an_error(case):
+    root, video, out = case
+    req = gc.CropRequest(video, out, root, time_limit_s=0.0)
+    with pytest.raises(gc.CropError, match="time limit"):
+        gc.extract(req, FakeDetector(), FakePoser())

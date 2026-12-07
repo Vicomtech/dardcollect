@@ -116,6 +116,8 @@ def _iter_links(data: Mapping[str, Any]):
     for key in ("source_file", "input"):
         if isinstance(data.get(key), dict):
             yield key, data[key], "source"
+    for i, value in enumerate(data.get("inputs") or []):
+        yield f"inputs[{i}]", value, "source"
     for i, value in enumerate(data.get("outputs") or []):
         yield f"outputs[{i}]", value, "output"
 

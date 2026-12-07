@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://detector-project.eu/provenance/preprocessing_analysis/1.0",
   "title": "preprocessing_analysis sidecar (version 1.0)",
-  "description": "One per preprocessing request. Written by the DARDcollect service. Layer 1 of docs/PROVENANCE-CONTRACT.md: the base fields plus the request-level record.",
+  "description": "One per preprocessing request. Written by the DARDcollect service. Layer 1 of docs/PROVENANCE-CONTRACT.md: the base fields plus the request-level record. Each output that names a uuid is a crop set the verifier follows.",
   "type": "object",
   "required": [
     "uuid",
@@ -10,7 +10,7 @@
     "artifact_type",
     "created_at",
     "producer",
-    "input",
+    "inputs",
     "profile",
     "outputs",
     "timings"
@@ -50,9 +50,6 @@
     "message_id": {
       "type": "string"
     },
-    "input": {
-      "$ref": "#/$defs/source_link"
-    },
     "profile": {
       "type": "object",
       "required": [
@@ -64,6 +61,9 @@
         },
         "parameters": {
           "type": "object"
+        },
+        "version": {
+          "type": "string"
         }
       },
       "additionalProperties": false
@@ -91,6 +91,14 @@
         }
       },
       "additionalProperties": false
+    },
+    "inputs": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The evidence files ingested by the platform that were read: the questioned file and its references.",
+      "items": {
+        "$ref": "#/$defs/source_link"
+      }
     }
   },
   "$defs": {
