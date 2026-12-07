@@ -4,11 +4,18 @@ image: python:3.12-slim
 
 stages: [static, test]
 
+# The shared runner has little disk: uv.lock pulls about 3 GB of NVIDIA wheels that no CPU gate needs, so the
+# environment is built from the locked requirements without them and with the CPU torch.
 .setup: &setup
   before_script:
     - apt-get update -qq && apt-get install -y -qq git ffmpeg libgl1 libglib2.0-0
     - pip install uv
-    - uv sync --extra dev
+    - uv export --frozen --extra dev --no-hashes --no-emit-project -o /tmp/req.txt
+    - grep -v -i -E '^(nvidia-|tensorrt|triton|cuda-|torch|onnxruntime-gpu)' /tmp/req.txt > /tmp/req-cpu.txt
+    - uv venv .venv
+    - uv pip install --python .venv/bin/python -r /tmp/req-cpu.txt
+    - uv pip install --python .venv/bin/python torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+    - uv pip install --python .venv/bin/python "onnxruntime>=1.18.0,<1.26"
 
 lint:
   stage: static
