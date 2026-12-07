@@ -59,8 +59,8 @@ Either DARDcollect produces thesis-equivalent crops (this plan), or ForenFake re
 1. **One service run produces two things from the same detections**: GenD-profile crops for the detector, and OFIQ quality for the *same frames* for ForenFake's applicability rule.
    ForenFake joins them by `frame_index`; today quality exists only on a stride, which would leave embedded frames without quality.
 2. **A `gend` profile, added beside the OFIQ crops, not instead of them.** Batch behaviour on `main` stays byte-identical; the existing objective gate (fixture run and golden compare) must stay green.
-3. **Landmark source decided by measurement.** Option A: use RetinaFace `det_10g` in the profile (exact reproduction; adds a model whose weights licence must be checked, insightface weights are research-only `[TO CONFIRM]`).
-   Option B: derive the five landmarks from CigPose (no new model; needs the equivalence study to pass). Implement the alignment once, take the landmarks from either source behind a config key.
+3. **Detections are DARDcollect's own; RetinaFace is out of the design (decided 2026-12-07).** Landmarks come from YOLOX (person) and CigPose-m (the five points: both eyes, nose tip and mouth corners from the COCO-WholeBody face keypoints). No insightface weights, no extra model and no licence question.
+   The profile applies GenD's *alignment* (a pure geometric step: 5-point template, scale 1.3, 256 px) to those landmarks. How good CigPose's five points are for this is what the equivalence study measures. `face_geometry.py` falls back to two eyes when the face keypoints are weak: in this profile every frame records `landmark_count`, and what to do below five is a decision (`[TO CONFIRM]`: exclude and report, or accept and flag); it is never aligned silently.
 4. **Lossless crops for the profile** (PNG sequence, or FFV1): never an MP4 re-encode between the video and the detector.
 5. **Frames**: `fixed_num_frames` with `num_frames = 32` by default, linear spacing, keyed by the original frame index, plus a `frames.json` mapping position to original frame id. ForenFake builds its temporal windows from the position among these frames.
 6. **A service layer, not a rewrite**: a new package (`dardcollect/service/`) that calls the library modules (`docs/5-LIBRARY-API.md`) for one file at a time, with time and size limits, resumability by the existing `.done` and CSV idempotence, and no change to the batch CLIs.
@@ -84,18 +84,23 @@ Working days for one person, rough, assuming no partner blocks. GPU gates stay m
 Split this plan into `docs/DESIGN_*.md` one-pagers (profile, service, contract); record the starting state of every gate on the branch; confirm the branch policy; MEMORY.md and cycle log as the closure rule asks.
 **Done when** the baseline gates are written down and the design docs are reviewed.
 
-### P1. Reproduce the thesis preprocessing (3 days)
-Obtain raw sample videos (Celeb-DF) and the author's command `[TO CONFIRM]`. Run GenD's `detector.py` as the reference implementation (vendored under `reference/` with the MIT notice, not imported by the service) on a fixed sample and keep the crops as the baseline.
-**Done when** the reference crops reproduce the legacy folder layout and frame ids for the sample videos.
+### P1. Fix the baseline without RetinaFace (3 days)
+The yardstick is ForenFake's validated calibrations, which were built on the thesis' crops: no RetinaFace run is needed to use it. Ask the author whether a sample of the thesis' crops (PNG, with their source videos) still exists `[TO CONFIRM]`; if it does, crops can also be compared directly, if not, the study relies on the downstream measures only and says so.
+Obtain raw Celeb-DF and DFFD data (or a sample) to run DARDcollect on. Write the profile specification from the facts of section 1 (template, scale, size, 32 linear frames, lossless) and the study protocol.
+**Done when** the data location, the profile specification and the protocol are fixed and you have agreed the acceptance threshold.
 
 ### P2. The `gend` profile (4 days)
-Alignment function (5 landmarks, template, scale 1.3, 256), landmark source behind a config key (decision 3), lossless writer, 32 frames linear, `frames.json`, sidecar block, JSON Schema, tests on synthetic landmarks and on the reference sample.
-**Equivalence study** (with the detector's regression and ForenFake): crops against the reference crops (landmark distance, pixel difference), embeddings (cosine between the two routes), and the yardstick that matters: the Cllr of the existing DFFD and Celeb-DF calibrations when scoring items from the profile, against their bootstrap intervals. The acceptance threshold is agreed with you **before** the study is run.
+Alignment function (5 landmarks from DARDcollect's detections, template, scale 1.3, 256), `landmark_count` per frame and the below-five policy (decision 3), lossless writer, 32 frames linear, `frames.json`, sidecar block, JSON Schema, tests on synthetic landmarks.
+**Equivalence study** (with the detector's regression and ForenFake): crops against the thesis' crops if a sample exists (pixel difference after alignment), the share of frames with fewer than five confident landmarks, embeddings (cosine against the thesis' embeddings where the same frames exist), and the yardstick that matters: the Cllr of the existing DFFD and Celeb-DF calibrations when scoring items from the profile, against their bootstrap intervals. The acceptance threshold is agreed with you **before** the study is run.
 **Done when** the study is run and its result is written, whichever way it goes; if the profile is not equivalent, ForenFake recalibrates on it and that is recorded, not hidden.
 
 ### P3. Quality on the same frames (2 days)
 OFIQ and MagFace for every exported frame, joined by `frame_index`; contract test with ForenFake's adapter on a real output sample.
 **Done when** `forenfake/forenfake/adapters/dardcollect.py` reads the new sidecars without change, or with a stated change on both sides.
+
+### PT. Provenance and FAIR (2 days in this repository, after P3; the shared contract is written once, 1.5 days, in ForenFake's plan)
+The detection metadata of this service follow the FAIR principles and the traceability this repository already has; section 7 says what is new. Tasks: `preprocessing_analysis` sidecar and schema; `sha256` in every parent link; the input hash verified and echoed; `profile`, `landmark_count`, alignment parameters and frame selection in the crop sidecar (`face_crop_schema.json` version bump, `schema_version` changed, golden check updated on this branch only); the hashed copy of the shared context checked by a test.
+**Done when** the new sidecars validate at write, the golden check of the batch pipeline on `main` is unaffected, and the trace test of section 7 passes on this service's outputs.
 
 ### PF. Interface feedback to the platform and UI team (3 days, after P3)
 The mockups (`03-prototypes`, screens 04 case detail and 05 analysis) show what the interface expects from import and preprocessing; some expectations need outputs this service does not produce yet, so the feedback precedes the freeze of the service contract in P4.
@@ -120,7 +125,7 @@ Compose test: media file, preprocessing, detector, ForenFake answer, on a small 
 ### P7. Hardening and release (3 days)
 Load test, `pip-audit`, failure injection (GPU out of memory, corrupt video, broker down), operations guide, release notes, a requirement-by-requirement audit like ForenFake's.
 
-About 27.5 days for P0 to P7 including PF. If the equivalence study fails, add the time of recalibrating ForenFake on the new crops.
+About 29.5 days for P0 to P7 including PT and PF. If the equivalence study fails, add the time of recalibrating ForenFake on the new crops.
 
 ## 6. Interface feedback: what the mockups ask of import and preprocessing
 
@@ -144,24 +149,47 @@ and **05 analysis** (operating conditions panel, an evidence viewer with marks o
 
 The contract consequences that follow (to P4): `input_sha256` echoed, `faces.json` and `frames.json`, quality on every exported frame, optional `params.segments` and `track_id`, progress stages, the profile id on every file, and the metadata block. Each is added to the proposal of section 4 and to ForenFake's `docs/8-KAFKA-PROTOCOL.md` first.
 
-## 7. Risks
+## 7. FAIR principles and traceability
+
+Requirement (2026-12-07): the detection and forensic-analysis metadata follow the FAIR principles and are traceable, as this repository's are. The full chain and the contract are in `forenfake/docs/DETECTOR-PLAN.md` section 5 (ForenFake owns the shared contract and the trace test); this is this repository's part.
+
+What already exists here and stays (`docs/3-ANNOTATIONS.md`, `docs/DESIGN_metadata_contract.md`): a v4 `uuid` per artifact, `schema_version` with JSON Schema validation at write, the shared JSON-LD `@context` (Dublin Core and PROV-O), `parent_*` links, the `producer` block (commit, configuration hash, model files with SHA-256), CSV event logs whose row `uuid` is the sidecar's uuid, ISO 8601 UTC timestamps, open formats.
+
+What is new for the service mode:
+
+| Item | Why | Note |
+|---|---|---|
+| `sha256` in every parent link | a link that can be verified, not only followed | additive; sidecars of `main` keep working |
+| The input file's SHA-256, verified when read and echoed in the response and every sidecar | chain of custody from the platform's ingest (screen 04 records a SHA-256 at upload) to the crops | `docs/DESIGN_metadata_contract.md` deferred "the input-hash part of Phase 4 pending a cost decision": in service mode it is required, one pass over the file is small next to a GPU job `[TO CONFIRM]` |
+| `preprocessing_analysis.json` per request | the request-level record: input hash, profile, parameters, outputs with uuid and SHA-256, producer, timings | new schema `preprocessing_analysis_schema.json` |
+| `profile`, `landmark_count`, alignment parameters, frame selection in the crop sidecar | a crop can be reproduced and the detector can refuse a crop of the wrong profile | `face_crop_schema.json` gets a new `schema_version` |
+| `faces.json` and `frames.json` as FAIR sidecars | the viewer and ForenFake read them; they are evidence too | schemas validated at write |
+| The platform's `analysis_id`, `case_id`, `message_id` recorded as plain fields | the platform's records and this chain can be joined | the artifact uuid stays this service's own |
+
+**FAIR is not open data.** Questioned evidence is restricted case material: the metadata follow FAIR, the media, the faces and the quality values do not leave the case. Face boxes, landmarks and quality per person are biometric data: same access as the media, references instead of values in Kafka messages, retention follows the case `[TO CONFIRM]`.
+**Acceptance: the trace test** (shared, in ForenFake's end-to-end job and this repository's P6): from a result, walk the parent links to the source media; every link resolves, every SHA-256 matches, every sidecar validates, every producer block names a commit and hashed models; a changed crop or a missing parent must fail naming the broken link.
+
+## 8. Risks
 
 | Risk | Consequence | Mitigation |
 |---|---|---|
 | Crops not equivalent to the thesis' | the validated calibrations do not apply | P2 study first; recalibrate if it fails; never mix silently |
 | Lossy MP4 between video and detector | compression artefacts change the embeddings | lossless profile (decision 4) |
-| insightface weights licence (research only) | cannot be deployed | check in P0; option B (CigPose landmarks) if refused |
+| CigPose's five landmarks less accurate than a dedicated face detector's | misaligned crops, embeddings off the validated domain | `landmark_count` per frame, the below-five policy, the equivalence study decides; no silent fallback |
+| Schema change breaks `main`'s golden check or ForenFake's reader | silent loss or a red gate | additive fields, a `schema_version` bump, the golden check run on the branch, a contract test in both repositories |
+| Biometric metadata in sidecars | data-protection exposure | same access as the media, references not values in messages, retention decided `[TO CONFIRM]` |
 | No raw Celeb-DF or DFFD on this machine | P1 and P2 cannot be done | ask where the data is `[TO CONFIRM]`; the sample images in `deepfake-detector/datasets` are already aligned and do not test the extraction |
 | ENG does not want preprocessing online | service has no client in the platform | it still serves the demo and the offline curation; the topic proposal is cheap to drop |
 | GPU only on some machines | slow or impossible CI for the GPU path | CPU image for tests, GPU gates manual |
 | Changing the sidecar schema breaks ForenFake's reader | silent loss of quality data | decision 7: contract test in both repositories, `schema_version` bump |
 
-## 8. Decisions needed
+## 9. Decisions needed
 
 1. Are the raw Celeb-DF and DFFD data (or a sample) available on this machine, and where? Who can tell the exact extraction command of the thesis?
-2. Option A (RetinaFace) or B (CigPose landmarks) as the starting point? A reproduces the thesis exactly but needs a weights-licence check.
+2. Frames with fewer than five confident landmarks (CigPose falls back to two eyes): exclude and report them, or accept and flag them?
 3. Is preprocessing part of the online flow (service with Kafka) or only an offline curation tool? It decides whether P4 is needed for the platform or only for the demo.
 4. The equivalence threshold of P2: the proposal is "the Cllr of the existing calibrations stays within its bootstrap interval"; do you want something stricter?
 5. Where do the three services run in the first deployment (same host with a shared disk, or separate), and is a GPU available there?
 6. Who sends the interface feedback (section 6) to the platform and UI team, and by when? It should precede the freeze of the service contract in P4.
 7. The missing "choose the person" step (row 7 of section 6) changes the case flow: do you want it raised with the UI team as a requirement?
+8. Provenance (section 7): is the input hash required in service mode, and is ForenFake the owner of the shared contract and trace test, with this repository's convention as the model? Retention and classification of the biometric metadata?
