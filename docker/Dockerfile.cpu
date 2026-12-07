@@ -11,14 +11,16 @@ RUN apt-get update \
     && useradd --create-home --uid 10001 app
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md LICENSE NOTICE ./
-# pinned requirements of uv.lock without the GPU-only packages, then the CPU torch
+# the CPU torch FIRST (otherwise a dependency of whisper pulls the CUDA build and its NVIDIA wheels), then the
+# pinned requirements of uv.lock without the GPU-only packages; triton (a whisper extra) is removed
 RUN uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/req.txt \
     && grep -v -i -E '^(nvidia-|tensorrt|triton|cuda-|torch|onnxruntime-gpu)' /tmp/req.txt > /tmp/req-cpu.txt \
     && python -m venv /opt/venv \
-    && /opt/venv/bin/pip install --no-cache-dir -r /tmp/req-cpu.txt \
     && /opt/venv/bin/pip install --no-cache-dir torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 \
        --index-url https://download.pytorch.org/whl/cpu \
+    && /opt/venv/bin/pip install --no-cache-dir -r /tmp/req-cpu.txt \
     && /opt/venv/bin/pip install --no-cache-dir onnxruntime==1.25.* confluent-kafka==2.16.2 \
+    && /opt/venv/bin/pip uninstall -y triton \
     && rm -rf /tmp/req*.txt
 COPY dardcollect ./dardcollect
 COPY pipeline ./pipeline
