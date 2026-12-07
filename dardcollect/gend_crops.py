@@ -1,0 +1,191 @@
+"""Make the ``gend`` crops of one video: 32 evenly spaced frames, aligned, lossless, with a sidecar.
+
+    python -m dardcollect.gend_crops <video> <output_dir> --root <provenance_root>
+
+The detections are DARDcollect's own (YOLOX person boxes, CigPose keypoints). For each selected
+frame the person with the largest face box is kept, as GenD's ``detector.py`` kept the largest
+face. A frame that gives no crop is listed in ``skipped`` with the reason; no crop is ever made
+from a guess. Output: ``frame_<index>.png`` per crop and ``crop_set.json`` (contract artifact
+``face_crop_set``).
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from dardcollect import contract_sidecar as cs
+from dardcollect import gend_profile as gp
+
+logger = logging.getLogger(__name__)
+
+FACE_CHOICE = "largest_face_per_frame"
+
+
+class CropError(RuntimeError):
+    """The video cannot be read, or no frame gave a crop."""
+
+
+@dataclass(frozen=True)
+class CropRequest:
+    video: Path
+    out_dir: Path
+    root: Path  # every path in the sidecar is relative to it
+    profile: gp.GendProfile = field(default_factory=gp.GendProfile)
+    detection_threshold: float = 0.5
+    keypoint_threshold: float = 0.3
+
+
+def count_frames(video: Path) -> int:
+    """Frames in the video, counted by reading the stream (container counts can be wrong)."""
+    cap = cv2.VideoCapture(str(video))
+    try:
+        if not cap.isOpened():
+            raise CropError("the video cannot be read")
+        count = 0
+        while cap.grab():
+            count += 1
+        return count
+    finally:
+        cap.release()
+
+
+def read_selected(video: Path, wanted: set[int]):
+    """Yield ``(frame_index, BGR frame)`` for the wanted indices, in one sequential pass."""
+    cap = cv2.VideoCapture(str(video))
+    try:
+        last = max(wanted)
+        for index in range(last + 1):
+            if not cap.grab():
+                return
+            if index in wanted:
+                ok, frame = cap.retrieve()
+                if ok:
+                    yield index, frame
+    finally:
+        cap.release()
+
+
+def best_face(frame: np.ndarray, detector, poser, req: CropRequest):
+    """Landmarks of the person with the largest face box, or ``(None, reason)``."""
+    boxes, _scores = detector.get_detections(frame, req.detection_threshold)
+    if len(boxes) == 0:
+        return None, "no_person_detected"
+    best, best_area = None, 0.0
+    for box in boxes:
+        keypoints, scores = poser.get_keypoints(frame, [float(v) for v in box])
+        area = gp.face_box_area(keypoints, scores, req.keypoint_threshold)
+        if area > best_area:
+            best, best_area = (keypoints, scores), area
+    if best is None:
+        return None, "no_face_keypoints"
+    return (gp.landmarks_from_keypoints(*best, req.keypoint_threshold), best_area), None
+
+
+def extract(req: CropRequest, detector, poser) -> Path:
+    """Write the crops and the sidecar; return the sidecar path. Raises ``CropError`` if no crop."""
+    total = count_frames(req.video)
+    if total < 1:
+        raise CropError("the video has no frames")
+    ids = gp.select_frame_ids(total, req.profile.num_frames)
+    req.out_dir.mkdir(parents=True, exist_ok=True)
+    frames, skipped, outputs = [], [], []
+    for index, frame in read_selected(req.video, set(ids)):
+        found, reason = best_face(frame, detector, poser, req)
+        aligned = gp.align(frame, found[0], req.profile) if found else None
+        if aligned is None:
+            skipped.append({"frame_index": index, "reason": reason or "too_few_landmarks"})
+            continue
+        png = req.out_dir / f"frame_{index:06d}.png"
+        cv2.imwrite(str(png), aligned.image)
+        rel = cs.relative_to_root(png, req.root)
+        outputs.append({"file": rel, "sha256": cs.sha256_file(png), "role": "crop"})
+        frames.append(_frame_entry(len(frames), index, rel, aligned, found[1]))
+    missing = sorted(
+        set(ids) - {f["frame_index"] for f in frames} - {s["frame_index"] for s in skipped}
+    )
+    skipped += [{"frame_index": i, "reason": "frame_not_decoded"} for i in missing]
+    if not frames:
+        raise CropError("no frame of the video gave a face crop")
+    result = _Result(total, ids, frames, skipped, outputs)
+    return _write_sidecar(req, result)
+
+
+def _frame_entry(position: int, index: int, rel: str, aligned: gp.Aligned, area: float) -> dict:
+    return {
+        "position": position,
+        "frame_index": index,
+        "file": rel,
+        "landmark_count": aligned.landmark_count,
+        "low_landmarks": aligned.low_landmarks,
+        "matrix": aligned.matrix.round(6).tolist(),
+        "face_box_area": round(area, 2),
+    }
+
+
+@dataclass(frozen=True)
+class _Result:
+    total_frames: int
+    frame_ids: list[int]
+    frames: list[dict]
+    skipped: list[dict]
+    outputs: list[dict]
+
+
+def _write_sidecar(req: CropRequest, r: _Result) -> Path:
+    data = cs.base_fields("face_crop_set")
+    data.update(
+        {
+            "input": {
+                "file": cs.relative_to_root(req.video, req.root),
+                "sha256": cs.sha256_file(req.video),
+            },
+            "profile": req.profile.as_dict(),
+            "selection": {
+                "mode": "fixed_num_frames",
+                "total_frames": r.total_frames,
+                "frame_ids": r.frame_ids,
+                "face_choice": FACE_CHOICE,
+            },
+            "frames": r.frames,
+            "skipped": r.skipped,
+            "outputs": r.outputs,
+            "low_landmarks_frames": sum(1 for f in r.frames if f["low_landmarks"]),
+        }
+    )
+    path = req.out_dir / "crop_set.json"
+    cs.write_sidecar(path, data)
+    return path
+
+
+def main(argv: list[str] | None = None) -> int:
+    from dardcollect import DetectorConfig, PersonDetector, PoseEstimator
+    from dardcollect.config import DEFAULT_MODELS_PATH
+
+    ap = argparse.ArgumentParser(description="Make the gend crops of one video.")
+    ap.add_argument("video")
+    ap.add_argument("out_dir")
+    ap.add_argument(
+        "--root", required=True, help="provenance root; the video and out_dir are inside it"
+    )
+    ap.add_argument("--models", default=DEFAULT_MODELS_PATH)
+    ap.add_argument("--gpu-id", type=int, default=0)
+    args = ap.parse_args(argv)
+    cfg = DetectorConfig(0.5, 0.5, 3, 30, 0.3, models_path=args.models, gpu_id=args.gpu_id)
+    detector = PersonDetector(
+        cfg, str(Path(args.models) / "yolox_tiny_8xb8-300e_humanart-6f3252f9.onnx")
+    )
+    poser = PoseEstimator(cfg, str(Path(args.models) / "cigpose-m_coco-wholebody_256x192.onnx"))
+    req = CropRequest(Path(args.video), Path(args.out_dir), Path(args.root))
+    sidecar = extract(req, detector, poser)
+    print(sidecar)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

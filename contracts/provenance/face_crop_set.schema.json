@@ -1,0 +1,327 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://detector-project.eu/provenance/face_crop_set/1.0",
+  "title": "face_crop_set sidecar (version 1.0)",
+  "description": "The face crops of one video made with one profile, with their hashes. Written by the DARDcollect service. Layer 1 of docs/PROVENANCE-CONTRACT.md. The detector links to this file as the parent of its detection analysis; the crops themselves are verified through outputs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "uuid",
+    "schema_version",
+    "artifact_type",
+    "created_at",
+    "producer",
+    "input",
+    "profile",
+    "selection",
+    "frames",
+    "skipped",
+    "outputs",
+    "low_landmarks_frames"
+  ],
+  "properties": {
+    "@context": {
+      "type": "object"
+    },
+    "uuid": {
+      "$ref": "#/$defs/uuid"
+    },
+    "created_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "producer": {
+      "$ref": "#/$defs/producer"
+    },
+    "analysis_id": {
+      "type": "string"
+    },
+    "case_id": {
+      "type": "string"
+    },
+    "message_id": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "string",
+      "enum": [
+        "1.0"
+      ]
+    },
+    "artifact_type": {
+      "type": "string",
+      "enum": [
+        "face_crop_set"
+      ]
+    },
+    "input": {
+      "$ref": "#/$defs/source_link"
+    },
+    "profile": {
+      "type": "object",
+      "required": [
+        "id",
+        "parameters"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "parameters": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "selection": {
+      "type": "object",
+      "required": [
+        "mode",
+        "total_frames",
+        "frame_ids"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string"
+        },
+        "total_frames": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "frame_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "face_choice": {
+          "type": "string",
+          "description": "How one face was chosen per frame, for example largest_face_per_frame."
+        }
+      }
+    },
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "position",
+          "frame_index",
+          "file",
+          "landmark_count",
+          "low_landmarks",
+          "matrix"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Position among the selected frames; ForenFake builds its temporal windows from it."
+          },
+          "frame_index": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Index of the frame in the source video."
+          },
+          "file": {
+            "$ref": "#/$defs/path"
+          },
+          "landmark_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "low_landmarks": {
+            "type": "boolean",
+            "description": "Fewer than five confident landmarks: the crop was made from the confident subset."
+          },
+          "matrix": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "description": "Affine transform source frame to crop."
+          },
+          "face_box_area": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "description": "Selected frames that gave no crop, with the reason. Nothing is guessed.",
+      "items": {
+        "type": "object",
+        "required": [
+          "frame_index",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "frame_index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/output"
+      }
+    },
+    "low_landmarks_frames": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "description": "ISO 8601 in UTC.",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|\\+00:00)$"
+    },
+    "path": {
+      "type": "string",
+      "description": "Relative POSIX path under the provenance root (the shared volume): no leading slash, no backslash, no drive letter, no '..'.",
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\\\:]+$"
+    },
+    "link": {
+      "type": "object",
+      "description": "A verifiable link to a parent artifact: its sidecar uuid, the file it describes and that file's SHA-256 (prov:wasDerivedFrom).",
+      "required": [
+        "uuid",
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "uuid": {
+          "$ref": "#/$defs/uuid"
+        },
+        "file": {
+          "$ref": "#/$defs/path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "additionalProperties": false
+    },
+    "source_link": {
+      "type": "object",
+      "description": "The evidence file ingested by the platform. It has no sidecar, so no uuid: file and SHA-256 only.",
+      "required": [
+        "file",
+        "sha256"
+      ],
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "description": "A file this artifact produced, with its SHA-256, so a changed output is detected.",
+      "required": [
+        "file",
+        "sha256",
+        "role"
+      ],
+      "properties": {
+        "file": {
+          "$ref": "#/$defs/path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "role": {
+          "type": "string"
+        },
+        "uuid": {
+          "$ref": "#/$defs/uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "producer": {
+      "type": "object",
+      "description": "prov:wasGeneratedBy. DARDcollect's own block (pipeline_commit, config_sha256, models) is accepted as is; new layers also name the tool.",
+      "required": [
+        "tool_name",
+        "tool_version"
+      ],
+      "properties": {
+        "tool_name": {
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "pipeline_commit": {
+          "type": "string"
+        },
+        "config_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          }
+        },
+        "libraries": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

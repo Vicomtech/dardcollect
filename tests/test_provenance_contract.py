@@ -18,7 +18,7 @@ from dardcollect import trace_verify as tv
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS = ROOT / "contracts" / "provenance"
-LAYERS = ("preprocessing_analysis", "detection_analysis", "forensic_analysis")
+LAYERS = ("preprocessing_analysis", "detection_analysis", "forensic_analysis", "face_crop_set")
 NOW = "2026-12-07T10:00:00+00:00"
 
 

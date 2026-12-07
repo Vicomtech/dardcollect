@@ -19,6 +19,7 @@ DARDcollect is both a **complete extraction pipeline** and a **modular library**
   - [9. Check Face Visibility](#9-check-face-visibility-and-frontal-orientation)
   - [10. Extract Frames](#10-extract-individual-frames-from-a-video)
   - [11. Custom Data Source](#11-use-dardcollect-with-your-own-data-custom-source)
+  - [12. GenD Face Crops and Trace Check](#12-gend-face-crops-and-trace-check)
 - [Configuration](#configuration)
 - [GPU & CPU Modes](#gpu--cpu-modes)
 - [Error Handling](#error-handling)
@@ -387,6 +388,26 @@ audio_logger = AudioTranscriptionsExtractionLogger(
 
 `register_source_files()` is resumable by default: re-running it on the same
 directory skips files already recorded in the CSV.
+
+---
+
+### 12. GenD Face Crops and Trace Check
+
+The `gend` profile makes the crops that the GenD deepfake detector was calibrated on (five landmarks,
+GenD's template, scale 1.3, 256 px lossless PNG, 32 evenly spaced frames). It runs on one video, uses
+the same detector and pose models as the batch pipeline, and writes a `crop_set.json` sidecar of the
+[provenance contract](PROVENANCE-CONTRACT.md) (input hash, one SHA-256 per crop, frames with fewer than
+five landmarks flagged, frames without a face listed with the reason). Design:
+[DESIGN_gend_profile.md](DESIGN_gend_profile.md). Not validated as equivalent to the thesis' crops yet
+([DESIGN_equivalence_study.md](DESIGN_equivalence_study.md)).
+
+```bash
+python -m dardcollect.gend_crops <video> <output_dir> --root <provenance_root>
+python -m dardcollect.trace_verify <output_dir>/crop_set.json <provenance_root> --schemas contracts/provenance
+```
+
+The pure geometry is in `dardcollect/gend_profile.py` (`align`, `select_frame_ids`, `landmarks_from_keypoints`);
+`dardcollect/trace_verify.py` walks the links of any contract sidecar and names every broken one.
 
 ---
 

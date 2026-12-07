@@ -1,6 +1,6 @@
 # DESIGN — the `gend` crop profile
 
-**Status:** specification (phase P1 of [PLAN_forenfake_integration.md](PLAN_forenfake_integration.md)); implementation in P2. Facts below come from the plan, section 1, with their evidence.
+**Status:** implemented 2026-12-07 (`dardcollect/gend_profile.py`, `dardcollect/gend_crops.py`; phase P2 of [PLAN_forenfake_integration.md](PLAN_forenfake_integration.md)); **equivalence not yet shown**. The crop is pixel-identical to GenD's own `align_face` for the same landmarks (tested); how good CigPose's five points are is what the study measures. Facts below come from the plan, section 1, with their evidence.
 
 ## Problem
 
