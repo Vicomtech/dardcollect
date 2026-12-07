@@ -10,6 +10,7 @@
     "configs": {"doc": "README.md", "token": "configs/"},
     "contracts": {"doc": "docs/PROVENANCE-CONTRACT.md", "token": "contracts/provenance/"},
     "dardcollect": {"doc": "README.md", "token": "dardcollect/"},
+    "docker": {"doc": "docs/8-SERVICE.md", "token": "docker/Dockerfile"},
     "docs": {"doc": "README.md", "token": "docs/"},
     "pipeline": {"doc": "README.md", "token": "pipeline/"},
     "schemas": {"doc": "docs/3-ANNOTATIONS.md", "token": "schemas/"},

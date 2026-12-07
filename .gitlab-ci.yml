@@ -1,0 +1,28 @@
+# CPU gates only, same as .github/workflows/ci.yml. The GPU objective gate stays manual on a CUDA machine.
+# NOT run on a GitLab runner yet (needs a push and the user's login); the commands pass locally on Windows.
+image: python:3.12-slim
+
+stages: [static, test]
+
+.setup: &setup
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git ffmpeg libgl1 libglib2.0-0
+    - pip install uv
+    - uv sync --extra dev
+
+lint:
+  stage: static
+  <<: *setup
+  script:
+    - uv run --no-sync python -m ruff check .
+    - uv run --no-sync python -m ruff format --check .
+    - uv run --no-sync python -m ty check
+    - uv run --no-sync lint-imports --config pyproject.toml
+    - uv run --no-sync python scripts/quality_gates.py
+    - uv run --no-sync python scripts/hook_validate_harness.py
+
+tests:
+  stage: test
+  <<: *setup
+  script:
+    - uv run --no-sync python -m pytest tests/ -q
