@@ -58,3 +58,26 @@ Reading, with its limits.
 - **The two pipelines still differ.** A against B has a median cosine of 0.89, below the 0.94 to 0.98 seen for resampling alone and far below the detector's own noise floor (0.99+). So the profile is **not shown to be equivalent**; the two detectors place landmarks differently enough to move the embedding.
 - **What this cannot say.** The images are faces already aligned once, pasted on a synthetic canvas: no real pose, blur or compression, and 32 images. It compares *procedures*; it says nothing about the Cllr of the Celeb-DF or DFFD calibrations, which is the decisive measure and still needs raw data and a threshold.
 - **A second finding, on real video.** On the only real-person clip available (`tests/fixtures/media/videos/eng/_test_short.mp4`, a wide shot) GenD's RetinaFace found a face in **0 of 32** selected frames, the `gend` profile in **20 of 32**. On the other available video (a 1953 cartoon) RetinaFace found none. On small faces in wide shots the two procedures do not select the same frames at all.
+
+## Study run (2026-12-08): the real measure, on a subset of Celeb-DF v2
+
+**Data and its status.** Celeb-DF v2 is officially distributed by form and email. The copy used here is a **third-party upload on Kaggle** (`reubensuju/celeb-df-v2`, licence "Unknown", full structure of 6,529 videos, 10 GB), downloaded on the user's instruction for internal research. The terms of use of Celeb-DF still apply and are the user's to honour `[TO CONFIRM]` before any redistribution; no video, crop or embedding is committed. Not available: DFFD.
+
+**Subset.** Identities 0, 1 and 2: all 30 `Celeb-real` videos of those identities and 150 `Celeb-synthesis` videos whose target is one of them (up to 50 each), 313 videos in all (the 30 `YouTube-real` videos were also cut but have no identity and are not used by the ID-based experiment). The `gend` profile made the crops of every video (YOLOX and CigPose, 32 evenly spaced frames): **6,708 of 6,720 selected frames gave a crop (99.8 %)**, 11 of them flagged `low_landmarks`, 0 videos refused. Embeddings by the detector (bf16-mixed, GPU). For the same 313 videos the legacy thesis export holds 10,024 rows; the legacy and new tables were run through the same ForenFake ID-based experiment (`scripts/equivalence_study.py` in the ForenFake repository): cosine score, 20 frames per video, window offset 0, KDE and logistic regression, the legacy fixed split of held-out videos, 30 seeds (the seed only changes the pair sampling). Result file: `docs/studies/equivalence-celebdf-2026-12-08.json` in ForenFake.
+
+**Result: Cllr on held-out videos, mean [5th to 95th percentile over seeds].**
+
+| Identity | Calibrated and tested on legacy | Calibrated and tested on new | Legacy calibration applied to new items (the casework situation) |
+|---|---|---|---|
+| 0, KDE | 0.493 [0.479-0.510] | 0.261 [0.243-0.280] | 0.270 [0.253-0.288] |
+| 1, KDE | 0.279 [0.267-0.294] | 0.434 [0.424-0.443] | 0.435 [0.426-0.445] |
+| 2, KDE | 0.274 [0.259-0.291] | 0.280 [0.266-0.291] | 0.277 [0.264-0.287] |
+| mean of the three | 0.349 | 0.325 | 0.327 |
+
+Logistic regression gives the same picture (0.475 / 0.275, 0.290 / 0.439 and 0.288 / 0.293 for identities 0, 1 and 2, legacy against new).
+
+**Verdict against the proposed criterion** ("the Cllr of the existing calibrations stays within its bootstrap interval"): **not met**. For identity 2 the intervals overlap; for identities 0 and 1 they are far apart, **in opposite directions** (the new crops are better on identity 0 and worse on identity 1). The mean over the three identities is almost the same (0.349 against 0.325), but that agreement comes from the two shifts cancelling, so it is not evidence of equivalence. All values are informative (below 1) in both columns, and the ranking of the evidence is not destroyed; what changes is the calibration quality per identity.
+
+**Limits.** Three identities and a subset of the fakes (about 50 per identity, thesis: all), so the held-out sets are small (a few genuine videos) and the intervals, which only reflect the pair sampling with a fixed split, understate the real uncertainty; the legacy mean on this subset (0.349) is not the thesis' 0.2318 because of the subset. Frames were not paired one to one (the Kaggle copy has other frame counts than the thesis' copy for some videos), so the comparison is at the decision level, not per frame. The study does **not** say which of the two preprocessings is closer to the truth, only that the existing calibrations cannot be assumed to transfer unchanged.
+
+**Consequence.** By the rule written in this plan ("if the profile is not equivalent, ForenFake recalibrates on it and that is recorded"), the `gend` profile must not be used with the existing Celeb-DF calibrations as evidence; a system calibrated on the profile's own output is the way forward (the "new on new" column shows it works, with a Cllr between 0.26 and 0.43 on this subset).
