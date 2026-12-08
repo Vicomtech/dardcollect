@@ -49,6 +49,7 @@ UNREADABLE = "unreadable_sidecar"
 BAD_PATH = "bad_path"
 BAD_UUID = "bad_uuid"
 BARE_LINK = "bare_link"
+AMBIGUOUS_LINK = "ambiguous_link"
 SCHEMA_INVALID = "schema_invalid"
 TOO_DEEP = "too_deep"
 
@@ -160,11 +161,32 @@ class _Walker:
             where = "/".join(str(p) for p in err.absolute_path) or "(root)"
             self.problem(SCHEMA_INVALID, path, where, err.message[:200])
 
+    def resolve_bare(self, holder: Path, name: str, file_ref: str, default: Path) -> Path | None:
+        """The batch pipeline links by bare file name: look beside the sidecar, then under the root.
+
+        Exactly one match resolves; two or more are reported (``ambiguous_link``), none leaves the
+        link as a ``bare_link`` (not found). Returns ``None`` when a problem was reported.
+        """
+        beside = holder.parent / file_ref
+        if beside.is_file():
+            return beside
+        matches = [m for m in self.root.rglob(file_ref) if m.is_file()][:3]
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            self.problem(AMBIGUOUS_LINK, holder, name, f"'{file_ref}' matches several files")
+            return None
+        return default
+
     def check_link(
         self, holder: Path, name: str, link: Mapping[str, Any], kind: str, depth: int
     ) -> None:
         file_ref = link.get("file")
         target = safe_join(self.root, file_ref)
+        if target is not None and not target.is_file() and "/" not in str(file_ref):
+            target = self.resolve_bare(holder, name, str(file_ref), target)
+            if target is None:
+                return
         if target is None:
             self.problem(BAD_PATH, holder, name, f"'{file_ref}' is not a root-relative path")
             return

@@ -103,6 +103,7 @@ def _transcribe_one_clip(
         provenance=Provenance(
             parent_uuid=parent_uuid,
             parent_file=json_path.name,
+            parent_path=json_path,
         ),
     )
     trans_meta["transcriber"] = {"method": "openai_whisper", "model_size": "small"}

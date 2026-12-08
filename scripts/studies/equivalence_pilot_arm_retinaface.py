@@ -1,6 +1,7 @@
 """Pilot 2 of the equivalence study (docs/DESIGN_equivalence_study.md). Run order: cigpose arm in the DARDcollect venv, then the retinaface arm in the detector venv (it needs ../deepfake-detector, its weights and weights/models/buffalo_l/det_10g.onnx). Paths are the development machine's."""
 
 import json
+import os
 import sys
 
 import cv2
@@ -14,7 +15,7 @@ from detector import align_face
 from PIL import Image
 from src.retinaface import prepare_model
 
-S = Path("F:/Vicomtech/Proyectos/DETECTOR/_cmp")
+S = Path(os.environ["STUDY_DIR"])  # a scratch folder for the pilot
 rows = json.load(open(S / "rows.json"))
 rf = prepare_model()
 (S / "A").mkdir(exist_ok=True)

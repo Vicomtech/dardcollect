@@ -79,6 +79,13 @@
               "type": "string"
             },
             "description": "The quality.json of the crop set; empty when quality is off."
+          },
+          "faces_file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "faces.json of the crop set: person box and landmarks per frame, for a viewer (biometric: same access as the media)."
           }
         }
       }

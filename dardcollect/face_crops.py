@@ -134,6 +134,7 @@ def _write_image_crop(det: dict, person_idx: int, ctx: _ImageCropContext) -> boo
         provenance=Provenance(
             parent_uuid=ctx.detection_data.get("uuid", ""),
             parent_file=ctx.detection_json_path.name,
+            parent_path=ctx.detection_json_path,
         ),
     )
     sidecar_meta = reorganize_for_fair(sidecar_meta)

@@ -141,7 +141,11 @@ def _write_frame_sidecar(
     meta = add_fair_metadata(
         meta,
         schema_type="frame",
-        provenance=Provenance(parent_uuid=ctx.clip_uuid, parent_file=clip_name),
+        provenance=Provenance(
+            parent_uuid=ctx.clip_uuid,
+            parent_file=clip_name,
+            parent_path=ctx.clip_sidecar.with_suffix(".mp4"),
+        ),
     )
     meta["uuid"] = frame_uuid
     meta = reorganize_for_fair(meta)

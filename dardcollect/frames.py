@@ -105,6 +105,7 @@ def _build_frame_meta(frame_number: int, frame_uuid: str, ctx: _FrameContext) ->
         provenance=Provenance(
             parent_uuid=ctx.parent_uuid,
             parent_file=ctx.parent_file,
+            parent_path=ctx.video_path,
         ),
     )
     frame_meta["uuid"] = frame_uuid  # override with frame-specific UUID

@@ -262,8 +262,8 @@ def test_validate_against_schema_accepts_valid_person_clip():
 def test_validate_against_schema_accepts_valid_face_crop():
     data = {
         "uuid": generate_uuid(),
-        "schema_version": "1.0",
-        "parent_clip": {"uuid": generate_uuid(), "file": "clip.mp4"},
+        "schema_version": "1.1",
+        "parent_clip": {"uuid": generate_uuid(), "file": "clip.mp4", "sha256": "a" * 64},
         "source_video": "clip.mp4",
         "track_id": 0,
         "duration_seconds": 2.5,
@@ -348,8 +348,8 @@ def test_validate_against_schema_accepts_valid_quality_annotation():
     # annotator/annotated_at + the OFIQ aggregates).
     data = {
         "uuid": generate_uuid(),
-        "schema_version": "1.0",
-        "parent_crop": {"uuid": generate_uuid(), "file": "clip_face_0.jpg"},
+        "schema_version": "1.1",
+        "parent_crop": {"uuid": generate_uuid(), "file": "clip_face_0.jpg", "sha256": "a" * 64},
         "annotator": "pipeline/annotate_face_quality.py",
         "annotated_at": "2026-07-10T20:50:00+00:00",
         "face_crop_video": "clip_face_0.jpg",
@@ -367,8 +367,8 @@ def test_validate_against_schema_accepts_valid_quality_annotation():
 def test_validate_against_schema_rejects_quality_annotation_bad_annotator():
     data = {
         "uuid": generate_uuid(),
-        "schema_version": "1.0",
-        "parent_crop": {"uuid": generate_uuid(), "file": "c.jpg"},
+        "schema_version": "1.1",
+        "parent_crop": {"uuid": generate_uuid(), "file": "c.jpg", "sha256": "a" * 64},
         "annotator": "some-other-script.py",  # not in the enum
         "annotated_at": "2026-07-10T20:50:00+00:00",
     }
@@ -388,10 +388,10 @@ def test_schema_versions_match_schema_enums():
 def test_frame_sidecar_schema_requires_the_parent_clip():
     frame = {
         "uuid": generate_uuid(),
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "frame_number": 0,
         "detections": [],
-        "parent_clip": {"uuid": generate_uuid(), "file": "clip.json"},
+        "parent_clip": {"uuid": generate_uuid(), "file": "clip.json", "sha256": "a" * 64},
     }
     assert validate_against_schema(frame, "frame") is True
     del frame["parent_clip"]
@@ -419,3 +419,44 @@ def test_magface_cache_schema_requires_unified_score():
     del cache["unified_score"]
     with pytest.raises(jsonschema.ValidationError):
         validate_against_schema(cache, "magface")
+
+
+def test_a_parent_link_carries_the_sha256_of_the_parent_file(tmp_path):
+    parent = tmp_path / "clip.mp4"
+    parent.write_bytes(b"the parent")
+    data = add_fair_metadata(
+        {"frame_number": 0, "detections": []},
+        schema_type="frame",
+        provenance=Provenance(
+            parent_uuid=generate_uuid(), parent_file="clip.mp4", parent_path=parent
+        ),
+    )
+    import hashlib
+
+    assert data["parent_clip"]["sha256"] == hashlib.sha256(b"the parent").hexdigest()
+    assert data["schema_version"] == "1.1" and validate_against_schema(data, "frame") is True
+
+
+def test_a_parent_that_cannot_be_read_fails_loudly_never_a_link_without_hash(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        add_fair_metadata(
+            {"frame_number": 0, "detections": []},
+            schema_type="frame",
+            provenance=Provenance(
+                parent_uuid=generate_uuid(),
+                parent_file="gone.mp4",
+                parent_path=tmp_path / "gone.mp4",
+            ),
+        )
+
+
+def test_a_link_without_the_hash_is_refused_by_the_schema():
+    data = {
+        "uuid": generate_uuid(),
+        "schema_version": "1.1",
+        "frame_number": 0,
+        "detections": [],
+        "parent_clip": {"uuid": generate_uuid(), "file": "clip.json"},
+    }
+    with pytest.raises(jsonschema.ValidationError):
+        validate_against_schema(data, "frame")

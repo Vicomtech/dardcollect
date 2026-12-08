@@ -337,8 +337,12 @@ def test_video_sidecar_schema_requires_the_exact_render_quad():
     validator = Draft7Validator(schema)
     crop = {
         "uuid": "123e4567-e89b-12d3-a456-426614174000",
-        "schema_version": "1.0",
-        "parent_clip": {"uuid": "123e4567-e89b-12d3-a456-426614174001", "file": "clip.json"},
+        "schema_version": "1.1",
+        "parent_clip": {
+            "uuid": "123e4567-e89b-12d3-a456-426614174001",
+            "file": "clip.json",
+            "sha256": "a" * 64,
+        },
         "source_video": "clip.mp4",
         "track_id": 1,
         "duration_seconds": 1.0,

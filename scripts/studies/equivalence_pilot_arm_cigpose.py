@@ -1,6 +1,7 @@
 """Pilot 2 of the equivalence study (docs/DESIGN_equivalence_study.md). Run order: cigpose arm in the DARDcollect venv, then the retinaface arm in the detector venv (it needs ../deepfake-detector, its weights and weights/models/buffalo_l/det_10g.onnx). Paths are the development machine's."""
 
 import json
+import os
 from pathlib import Path
 
 import cv2
@@ -9,7 +10,7 @@ import numpy as np
 from dardcollect import DetectorConfig, PersonDetector, PoseEstimator
 from dardcollect import gend_profile as gp
 
-S = Path("F:/Vicomtech/Proyectos/DETECTOR/_cmp")
+S = Path(os.environ["STUDY_DIR"])  # a scratch folder for the pilot
 M = Path("dardcollect/models")
 cfg = DetectorConfig(0.5, 0.5, 3, 30, 0.3)
 det = PersonDetector(cfg, str(M / "yolox_tiny_8xb8-300e_humanart-6f3252f9.onnx"))

@@ -237,13 +237,35 @@ def test_paths_that_escape_or_are_not_relative_are_refused(chain, bad):
     assert tv.verify(p["det"], root).kinds() == {tv.BAD_PATH}
 
 
-def test_a_bare_file_name_is_a_bare_link_never_verified(chain):
+def test_a_bare_file_name_that_matches_nothing_is_a_bare_link_never_verified(chain):
     root, p = chain
     data = json.loads(p["det"].read_text())
-    data["parents"][0]["file"] = "c0.png"
+    data["parents"][0]["file"] = "nowhere.png"
     p["det"].write_text(json.dumps(data))
     report = tv.verify(p["det"], root)
     assert report.kinds() == {tv.BARE_LINK} and not report.ok
+
+
+def test_a_bare_file_name_is_resolved_beside_the_sidecar_or_when_unique_under_the_root(chain):
+    root, p = chain
+    data = json.loads(p["det"].read_text())
+    data["parents"][0]["file"] = (
+        "c0.png"  # the batch pipeline links by name; the hash makes it verifiable
+    )
+    p["det"].write_text(json.dumps(data))
+    assert tv.verify(p["det"], root).ok
+    p["crop"].write_bytes(b"tampered")
+    assert tv.verify(p["det"], root).kinds() == {tv.HASH_MISMATCH}
+
+
+def test_a_bare_file_name_matching_several_files_is_ambiguous_never_guessed(chain):
+    root, p = chain
+    (root / "other").mkdir()
+    (root / "other" / "c0.png").write_bytes(b"crop0")
+    data = json.loads(p["det"].read_text())
+    data["parents"][0]["file"] = "c0.png"
+    p["det"].write_text(json.dumps(data))
+    assert tv.verify(p["det"], root).kinds() == {tv.AMBIGUOUS_LINK}
 
 
 def test_a_schema_violation_is_reported_with_its_place(chain):
@@ -302,14 +324,25 @@ def test_the_verifier_is_a_single_standard_library_file():
 @pytest.mark.skipif(
     not (ROOT / "DARD_test" / "video_face_crops").exists(), reason="needs the fixture outputs"
 )
-def test_a_real_sidecar_of_the_batch_pipeline_reports_its_links_as_bare(tmp_path):
-    """Sidecars of `main` link by bare file name and carry no hash: reported, not trusted."""
-    real = next((ROOT / "DARD_test" / "video_face_crops").rglob("*_face_*.json"))
-    if ".magface" in real.name or ".ofiq" in real.name:
-        pytest.skip("no plain crop sidecar in the fixture")
-    shutil.copy(real, tmp_path / real.name)
-    report = tv.verify(tmp_path / real.name, tmp_path)
-    assert tv.BARE_LINK in report.kinds() and report.verified_links == 0
+def test_the_real_batch_outputs_trace_from_the_quality_annotation_down_to_the_clip(tmp_path):
+    """Written by the fixture pipeline (objective gate): quality, crop, clip; every hash checked."""
+    root = ROOT / "DARD_test"
+    quality = next(root.rglob("*_face_*.ofiq_attr.json"), None)
+    if quality is None:
+        pytest.skip("no quality sidecar in the fixture outputs")
+    report = tv.verify(quality.relative_to(root).as_posix(), root)
+    assert report.ok, [str(p) for p in report.problems]
+    assert report.verified_links >= 2 and len(report.sidecars) >= 3
+    # a changed parent is named: copy the chain, edit the crop sidecar, verify again
+    work = tmp_path / "DARD"
+    shutil.copytree(
+        root / quality.parent.relative_to(root), work / quality.parent.relative_to(root)
+    )
+    shutil.copytree(root / "extracted_person_clips", work / "extracted_person_clips")
+    crop_json = work / quality.parent.relative_to(root) / quality.name.replace(".ofiq_attr", "")
+    crop_json.write_text(crop_json.read_text() + " ")
+    broken = tv.verify((work / quality.relative_to(root)).relative_to(work).as_posix(), work)
+    assert tv.HASH_MISMATCH in broken.kinds()
 
 
 def test_the_command_line_reports_ok_and_broken(chain, capsys):

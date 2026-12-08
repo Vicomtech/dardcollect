@@ -19,10 +19,10 @@ fields and value constraints. CSV logs are covered in
 | Audio transcription | `<audio>.transcription.json` | `transcription_schema.json` |
 | Document text | `<document>.annotation.json` | `document_schema.json` |
 
-Every FAIR sidecar has its own `uuid` and `schema_version` (`"1.0"`); the
+Every FAIR sidecar has its own `uuid` and `schema_version` (`"1.1"` for the types that have a parent link: face crop, quality annotation, transcription and frame; `"1.0"` for the others); the
 MagFace cache is a derived working file (schema `magface_schema.json`, no FAIR
 fields). Parent links point to the parent sidecar's UUID. For example, a face
-crop's `parent_clip.uuid` is the parent person clip's sidecar UUID.
+crop's `parent_clip.uuid` is the parent person clip's sidecar UUID. Since schema 1.1 a parent link also carries `sha256`, the SHA-256 of the parent file, so the link can be verified and not only followed (`python -m dardcollect.trace_verify`, [PROVENANCE-CONTRACT.md](PROVENANCE-CONTRACT.md)); a parent that cannot be read at write time fails loudly.
 
 The schemas are **closed** (`additionalProperties: false`) and whitelist the
 FAIR/JSON-LD surface every sidecar carries: `@context`, an optional `producer`
@@ -72,8 +72,8 @@ and MagFace) are computed from the rendered crop, not from the raw source.
 ```json
 {
   "uuid": "…",
-  "schema_version": "1.0",
-  "parent_clip": { "uuid": "…", "file": "VideoTitle.mp4" },
+  "schema_version": "1.1",
+  "parent_clip": { "uuid": "…", "file": "VideoTitle.mp4", "sha256": "…" },
   "source_video": "…/VideoTitle.mp4",
   "track_id": 0,
   "crop_format": "ofiq",
@@ -112,8 +112,8 @@ the extracted content. Their schemas are `transcription_schema.json` and
 ```json
 {
   "uuid": "…",
-  "schema_version": "1.0",
-  "parent_clip": { "uuid": "…", "file": "VideoTitle_00m12s-00m15s.mp4" },
+  "schema_version": "1.1",
+  "parent_clip": { "uuid": "…", "file": "VideoTitle_00m12s-00m15s.mp4", "sha256": "…" },
   "transcriber": { "method": "openai_whisper", "model_size": "small" },
   "transcribed_at": "2026-05-06T10:28:54+00:00",
   "language": "en",

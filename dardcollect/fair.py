@@ -11,6 +11,7 @@ Ensures all pipeline outputs follow FAIR data principles by injecting:
 Also provides JSON Schema loading and validation for all output types.
 """
 
+import hashlib
 import json
 import uuid
 from dataclasses import dataclass
@@ -23,10 +24,10 @@ from dardcollect.reproducibility import producer_block
 # Schema versions for each data type
 SCHEMA_VERSIONS = {
     "person_clip": "1.0",
-    "frame": "1.0",
-    "face_crop": "1.0",
-    "quality_annotation": "1.0",
-    "transcription": "1.0",
+    "frame": "1.1",
+    "face_crop": "1.1",
+    "quality_annotation": "1.1",
+    "transcription": "1.1",
     "document": "1.0",
     "image_detection": "1.0",
 }
@@ -76,18 +77,35 @@ _PARENT_KEY_BY_SCHEMA: dict[str, str] = {
 }
 
 
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        while block := fh.read(1 << 20):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def _add_parent_link(
     data: dict,
     schema_type: str,
     parent_uuid: str | None,
     parent_file: str | None,
+    parent_path: Path | None = None,
 ) -> None:
-    """Set the schema-appropriate parent link (``parent_clip``/``parent_crop``)."""
+    """Set the schema-appropriate parent link (``parent_clip``/``parent_crop``).
+
+    ``parent_path`` is the parent file on disk: its SHA-256 goes into the link so the link can be
+    verified, not only followed (docs/PROVENANCE-CONTRACT.md). A parent that cannot be read fails
+    loudly (``FileNotFoundError``): a link that claims a hash it never computed is worse than none.
+    """
     if not (parent_uuid or parent_file):
         return
     key = _PARENT_KEY_BY_SCHEMA.get(schema_type)
     if key is not None:
-        data[key] = {"uuid": parent_uuid, "file": parent_file}
+        link = {"uuid": parent_uuid, "file": parent_file}
+        if parent_path is not None:
+            link["sha256"] = _file_sha256(Path(parent_path))
+        data[key] = link
 
 
 def _add_source_attribution(
@@ -113,6 +131,7 @@ class Provenance:
 
     parent_uuid: str | None = None
     parent_file: str | None = None
+    parent_path: Path | None = None  # the parent on disk; its SHA-256 goes into the link
     archive_org_id: str | None = None
     archive_org_url: str | None = None
     title: str | None = None
@@ -153,7 +172,7 @@ def add_fair_metadata(
     if "creator" not in data and prov.creator:
         data["creator"] = prov.creator
 
-    _add_parent_link(data, schema_type, prov.parent_uuid, prov.parent_file)
+    _add_parent_link(data, schema_type, prov.parent_uuid, prov.parent_file, prov.parent_path)
 
     # Shared JSON-LD context (Dublin Core Terms + PROV-O) — makes the sidecar
     # parse as linked data. Injected last among the FAIR identity fields so

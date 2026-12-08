@@ -129,6 +129,10 @@ known-first-party = ["dardcollect"]
 [tool.ty.environment]
 python = ".venv"
 
+[tool.ty.src]
+# one-off study scripts that import a sibling repository (not library code)
+exclude = ["scripts/studies"]
+
 [tool.ty.rules]
 unresolved-import = "warn"
 no-matching-overload = "warn"

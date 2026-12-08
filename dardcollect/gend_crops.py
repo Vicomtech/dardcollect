@@ -79,16 +79,21 @@ def best_face(frame: np.ndarray, detector, poser, req: CropRequest):
     boxes, _scores = detector.get_detections(frame, req.detection_threshold)
     if len(boxes) == 0:
         return None, "no_person_detected"
-    best, best_area = None, 0.0
-    for box in boxes:
+    best, best_area, best_meta = None, 0.0, None
+    for person, box in enumerate(boxes):
         keypoints, scores = poser.get_keypoints(frame, [float(v) for v in box])
         area = gp.face_box_area(keypoints, scores, req.keypoint_threshold)
         if area > best_area:
             best, best_area = (keypoints, scores), area
+            best_meta = {
+                "person_index": person,
+                "n_persons": len(boxes),
+                "person_box": [float(v) for v in box],
+            }
     if best is None:
         return None, "no_face_keypoints"
     landmarks = gp.landmarks_from_keypoints(*best, req.keypoint_threshold)
-    return (landmarks, best_area, best), None
+    return (landmarks, best_area, best, best_meta), None
 
 
 def extract(req: CropRequest, detector, poser, quality=None) -> Path:
@@ -106,7 +111,7 @@ def extract(req: CropRequest, detector, poser, quality=None) -> Path:
         raise CropError("the video has more frames than allowed")
     ids = gp.select_frame_ids(total, req.profile.num_frames)
     req.out_dir.mkdir(parents=True, exist_ok=True)
-    frames, skipped, outputs, qualities = [], [], [], []
+    frames, skipped, outputs, qualities, faces = [], [], [], [], []
     for index, frame in read_selected(req.video, set(ids)):
         if req.time_limit_s is not None and time.monotonic() - started > req.time_limit_s:
             raise CropError("the time limit was exceeded")
@@ -120,6 +125,7 @@ def extract(req: CropRequest, detector, poser, quality=None) -> Path:
         rel = cs.relative_to_root(png, req.root)
         outputs.append({"file": rel, "sha256": cs.sha256_file(png), "role": "crop"})
         frames.append(_frame_entry(len(frames), index, rel, aligned, found[1]))
+        faces.append(_face_entry(index, found, aligned))
         if quality is not None:
             measured = quality(frame, *found[2])
             qualities.append(
@@ -131,10 +137,53 @@ def extract(req: CropRequest, detector, poser, quality=None) -> Path:
     skipped += [{"frame_index": i, "reason": "frame_not_decoded"} for i in missing]
     if not frames:
         raise CropError("no frame of the video gave a face crop")
+    outputs.append(_write_faces(req, faces))
     if quality is not None:
         outputs.append(_write_quality(req, qualities))
     result = _Result(total, ids, frames, skipped, outputs)
     return _write_sidecar(req, result)
+
+
+def _face_entry(index: int, found, aligned: gp.Aligned) -> dict:
+    """Where the face was in the source frame, for a viewer (biometric: stays on the volume)."""
+    landmarks, _area, _kp, meta = found
+    points = landmarks.points
+    return {
+        "frame_index": index,
+        **meta,
+        "landmarks": [
+            {"x": round(float(x), 2), "y": round(float(y), 2), "confident": bool(c)}
+            for (x, y), c in zip(points, landmarks.confident, strict=True)
+        ],
+        "landmark_count": aligned.landmark_count,
+        "chosen": True,
+    }
+
+
+def _write_faces(req: CropRequest, faces: list[dict]) -> dict:
+    """``faces.json``: person box and landmarks of the chosen face of each frame with a crop."""
+    data = cs.base_fields("faces")
+    data.update(
+        {
+            "face_choice": FACE_CHOICE,
+            "landmark_order": [
+                "viewer_left_eye",
+                "viewer_right_eye",
+                "nose_tip",
+                "mouth_left",
+                "mouth_right",
+            ],
+            "frames": faces,
+        }
+    )
+    path = req.out_dir / "faces.json"
+    cs.write_sidecar(path, data)
+    return {
+        "file": cs.relative_to_root(path, req.root),
+        "sha256": cs.sha256_file(path),
+        "role": "faces",
+        "uuid": data["uuid"],
+    }
 
 
 def _write_quality(req: CropRequest, qualities: list[dict]) -> dict:

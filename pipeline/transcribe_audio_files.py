@@ -87,7 +87,7 @@ def _transcribe_one_audio(
         # Build transcription metadata with FAIR fields
         trans_meta: dict[str, Any] = {
             "uuid": str(generate_uuid()),
-            "schema_version": "1.0",
+            "schema_version": "1.1",
             "transcription": text,
             "language": language,
             "segments": segments,  # [{start, end, text}, ...]

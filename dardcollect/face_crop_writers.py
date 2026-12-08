@@ -298,6 +298,7 @@ def _build_face_crop_meta(
         provenance=Provenance(
             parent_uuid=ctx.clip_data.get("uuid"),
             parent_file=ctx.video_path.name,
+            parent_path=ctx.video_path,
         ),
     )
 

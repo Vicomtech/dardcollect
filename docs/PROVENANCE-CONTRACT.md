@@ -1,7 +1,7 @@
 # Provenance contract (base, version 1.0)
 
 Status: **written 2026-12-07 on branch `feat/forenfake-integration`; the base and the verifier exist, the writers do not yet.**
-Nothing in this contract changes the batch pipeline on `main`: the sidecars it writes today keep working and are reported as `bare_link` by the verifier (below).
+The batch pipeline's sidecars gained `sha256` in their parent links (schema 1.1, 2026-12-08); the batch behaviour is otherwise unchanged. Sidecars written before that (schema 1.0) carry links without a hash and are reported as `missing_sha256` by the verifier.
 
 This is the written statement of the **base** of the traceability contract of the chain DARDcollect, detector, ForenFake
 (plan: [PLAN_forenfake_integration.md](PLAN_forenfake_integration.md) section 7, and the detector's `docs/DETECTOR-PLAN.md` section 5 in the ForenFake repository).
@@ -58,7 +58,8 @@ The **SHA-256 is new**: the batch pipeline's links carry `uuid` and a bare file 
 | `uuid_mismatch` | the sidecar found is not the one the link names |
 | `missing_sha256` | the link is not verifiable |
 | `bad_path` | absolute path, `..`, backslash or drive letter |
-| `bare_link` | a bare file name that is not under the root: how the batch pipeline links today. Reported, never counted as verified |
+| `bare_link` | a bare file name that matches no file beside the sidecar or under the root. Reported, never counted as verified |
+| `ambiguous_link` | a bare file name that matches several files: never guessed |
 | `bad_uuid`, `schema_invalid`, `too_deep` | the sidecar breaks the base or its schema |
 
 ## 5. Acceptance: the trace test, by boundary
@@ -70,6 +71,6 @@ The negative cases are tested here (`tests/test_provenance_contract.py`): a chan
 
 ## 6. What is not done yet
 
-- The DARDcollect writers do not yet emit `sha256` in their links or the `preprocessing_analysis` sidecar (phase PT of the plan, after the `gend` profile). Until then a real sidecar of the batch pipeline verifies as `bare_link` (tested on a fixture sidecar).
+- The batch pipeline's writers now emit `sha256` in their parent links (schema 1.1 of face crop, quality annotation, transcription and frame); their `file` stays a bare name, which the verifier resolves beside the sidecar or when unique under the root (`ambiguous_link` otherwise). The service writes the full contract (`preprocessing_analysis`, `face_crop_set`, `face_quality`).
 - The detector and ForenFake writers do not exist yet. The schemas of layers 2 and 3 are validated here against synthetic chains only; **real samples replace them when those writers exist** (detector P2, ForenFake S-013).
 - Retention and access of the biometric metadata (face boxes, landmarks, embeddings): provisionally the most restrictive rule, same access as the media, references not values in messages `[TO CONFIRM]` with the data-protection officer.

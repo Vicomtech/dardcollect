@@ -109,7 +109,9 @@ def build_ofiq_attr(req: OfiqAttrRequest, aggregate) -> dict:
         data,
         schema_type="quality_annotation",
         provenance=Provenance(
-            parent_uuid=provenance.parent_uuid, parent_file=req.sidecar_path.name
+            parent_uuid=provenance.parent_uuid,
+            parent_file=req.sidecar_path.name,
+            parent_path=req.sidecar_path,
         ),
     )
     data = reorganize_for_fair(data)

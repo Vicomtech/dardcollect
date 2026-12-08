@@ -91,7 +91,7 @@ def test_the_crop_set_traces_to_the_input_and_every_crop(case):
     sidecar = _run(case)
     report = tv.verify(sidecar, root)
     assert report.ok, [str(p) for p in report.problems]
-    assert report.verified_links == 33  # the input video and 32 crops
+    assert report.verified_links == 34  # the input video, 32 crops and faces.json
 
 
 def test_a_changed_crop_is_named_by_the_trace(case):
@@ -240,3 +240,23 @@ def test_without_a_scorer_there_is_no_quality_file(case):
     sidecar = gc.extract(gc.CropRequest(video, out, root), FakeDetector(), FakePoser())
     assert not (out / "quality.json").exists()
     assert all(o["role"] != "quality" for o in json.loads(sidecar.read_text())["outputs"])
+
+
+def test_faces_json_gives_the_box_and_landmarks_of_the_chosen_face_for_a_viewer(case):
+    root, video, out = case
+    sidecar = gc.extract(gc.CropRequest(video, out, root), FakeDetector(persons=2), FakePoser())
+    data = json.loads(sidecar.read_text())
+    (f_out,) = [o for o in data["outputs"] if o["role"] == "faces"]
+    faces = json.loads((root / f_out["file"]).read_text())
+    assert faces["artifact_type"] == "faces" and faces["face_choice"] == gc.FACE_CHOICE
+    assert [f["frame_index"] for f in faces["frames"]] == [f["frame_index"] for f in data["frames"]]
+    first = faces["frames"][0]
+    assert (
+        first["n_persons"] == 2 and len(first["landmarks"]) == 5 and len(first["person_box"]) == 4
+    )
+    assert first["landmarks"][0] == {
+        "x": 130.0,
+        "y": 100.0,
+        "confident": True,
+    }  # viewer-left eye first
+    assert tv.verify(sidecar, root).ok  # listed as an output with its hash

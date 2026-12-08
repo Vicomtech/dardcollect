@@ -29,12 +29,12 @@
     "schema_version": {
       "type": "string",
       "description": "Version of this schema (e.g., '1.0')",
-      "enum": ["1.0"]
+      "enum": ["1.1"]
     },
     "parent_clip": {
       "type": "object",
       "description": "Reference to the parent person clip this transcribes (video pipeline)",
-      "required": ["uuid", "file"],
+      "required": ["uuid", "file", "sha256"],
       "properties": {
         "uuid": {
           "type": "string",
@@ -44,6 +44,11 @@
         "file": {
           "type": "string",
           "description": "Filename of the parent person clip video"
+        },
+        "sha256": {
+          "type": "string",
+          "description": "SHA-256 of the parent file, so the link can be verified (docs/PROVENANCE-CONTRACT.md)",
+          "pattern": "^[0-9a-f]{64}$"
         }
       }
     },
