@@ -22,7 +22,7 @@ python -m dardcollect.service health      # exit 0 when the heartbeat is fresh (
 | Peak memory of the process | 2.4 GB |
 | Errors | 0 of 30 |
 
-The first start of the GPU image builds TensorRT engines (17 minutes once; keep them on a volume). A CPU run is much slower `[TO CONFIRM: not measured]`. These numbers describe one machine and short clips; they are not a service level.
+The first start of the GPU image builds TensorRT engines (17 minutes once; keep them on a volume). On the CPU only (`CUDA_VISIBLE_DEVICES=-1`, same machine, 6 requests): 0.13 requests/s, median 7.3 s, slowest 13.3 s, peak memory 2.1 GB, 0 errors; about 3.4 times slower than the GPU. With `params.tracks` the tracker adds the detection of every frame of the video (up to 600): about 3 s per 15 s clip on the GPU (5.4 s instead of 2.4 s per video in the Celeb-DF run). These numbers describe one machine and short clips; they are not a service level.
 
 ## Failures and what the platform sees
 
@@ -42,7 +42,7 @@ Standard Python logging to stderr: identifiers and counts. A traceback appears o
 
 ## Dependencies and advisories
 
-`uv.lock` pins the environment. CI runs `pip-audit` (allowed to fail). On 2026-12-08 the audit of the locked environment found advisories in `certifi`, `cryptography`, `filelock`, `fsspec`, `setuptools`, `urllib3` and `virtualenv`; they were upgraded in the lock and the suite passed. Still open: `pillow` 11.3.0 (pinned below 12 by `moviepy` 2.2.1) and `onnx` 1.21.0 (fixed in 1.22.0, not tried); the CUDA builds of `torch`, `torchvision` and `torchaudio` cannot be audited `[TO CONFIRM]`.
+`uv.lock` pins the environment. CI runs `pip-audit` (allowed to fail). On 2026-12-08 the audit of the locked environment found advisories in `certifi`, `cryptography`, `filelock`, `fsspec`, `setuptools`, `urllib3` and `virtualenv`; they were upgraded in the lock and the suite passed. `onnx` was upgraded from 1.21.0 to 1.23.2 (suite passed). Still open: `pillow` 11.3.0 (pinned below 12 by `moviepy` 2.2.1, the newest release; the service code imports no `PIL` itself, it comes through `moviepy`, `imageio`, `rapidocr` and `torchvision`, whether a request can reach it is not checked `[TO CONFIRM]`); the CUDA builds of `torch`, `torchvision` and `torchaudio` cannot be audited `[TO CONFIRM]`.
 
 ## Checklist before a release
 
