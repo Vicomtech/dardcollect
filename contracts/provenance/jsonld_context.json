@@ -1,0 +1,17 @@
+{
+  "@context": {
+    "dct": "http://purl.org/dc/terms/",
+    "prov": "http://www.w3.org/ns/prov#",
+    "title": "dct:title",
+    "creator": "dct:creator",
+    "date": "dct:date",
+    "license": "dct:license",
+    "uuid": "dct:identifier",
+    "schema_version": "dct:conformsTo",
+    "source": "dct:source",
+    "producer": "prov:wasGeneratedBy",
+    "parent_clip": "prov:wasDerivedFrom",
+    "parent_crop": "prov:wasDerivedFrom",
+    "parent_audio": "prov:wasDerivedFrom"
+  }
+}

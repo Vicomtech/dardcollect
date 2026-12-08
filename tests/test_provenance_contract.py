@@ -362,3 +362,10 @@ def test_an_output_with_a_uuid_is_followed_like_a_parent(chain):
     p["crop"].with_suffix(".json").write_text(json.dumps({"uuid": str(uuid.uuid4())}))
     (problem,) = tv.verify(p["pre"], root).problems
     assert problem.kind == tv.UUID_MISMATCH and problem.link == "outputs[0]"
+
+
+def test_the_shared_jsonld_context_file_equals_the_one_the_batch_writes():
+    from dardcollect.fair import JSONLD_CONTEXT
+
+    shared = json.loads((CONTRACTS / "jsonld_context.json").read_text())
+    assert shared == {"@context": JSONLD_CONTEXT}  # the detector and ForenFake keep hashed copies
