@@ -123,6 +123,8 @@ known-first-party = ["dardcollect"]
 # extract_clip fake), so arity there is interface fidelity, not bloat. The
 # ratchet selects ARG/PLR0913 and honors this, so tests/ is exempt from both.
 "tests/*" = ["ARG", "PLR0913"]
+# one-off study scripts (compact, run by hand, not library code)
+"scripts/studies/*" = ["E501", "E731", "E741", "UP031"]
 
 [tool.ty.environment]
 python = ".venv"

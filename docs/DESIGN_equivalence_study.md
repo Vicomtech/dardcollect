@@ -40,3 +40,21 @@ A control used the *template* landmarks instead of CigPose's (a perfect-landmark
 
 All 12 crops had five confident landmarks. Reading: GenD's embedding is sensitive to resampling alone (cosine 0.94 after an up and down scale), and CigPose's landmarks move it far more than that.
 **Limits, so this is not over-read:** the source is a face-only picture upscaled and pasted on gray, which is out of CigPose's distribution (a body-pose model), the faces were already resampled once, and the template is an approximation of RetinaFace's own landmarks. The pilot says the profile is **not shown to be equivalent and has a visible risk**; it cannot say it is not equivalent on real video. The study on raw frames is what decides.
+
+## Pilot 2 (2026-12-08): GenD's own RetinaFace pipeline against the `gend` profile, same images
+
+What changed. The first pilot compared a re-made crop with the original. The same 32 sample crops (12 Celeb-DF v2 and 20 FaceForensics++, `deepfake-detector/datasets`) were upscaled three times, pasted on a gray canvas and re-cropped **twice**: by GenD's own `detector.py` (RetinaFace `det_10g`, `align_face`, scale 1.3, 256 px; arm A) and by the `gend` profile (YOLOX and CigPose landmarks, the same `align_face` geometry; arm B). Embeddings by the detector (bf16-mixed, CPU). Scripts: `scripts/studies/equivalence_pilot_arm_*.py`. The RetinaFace weights (`det_10g.onnx`, from the third-party mirror that upstream's `detector.py` downloads from) were used locally for this comparison only and are not in any repository; insightface weights carry their own licence terms `[TO CONFIRM]` before any other use.
+
+| Measure (32 images, all found by both detectors) | min | median | max |
+|---|---|---|---|
+| cosine, original crop vs arm A (RetinaFace) | 0.579 | 0.792 | 0.884 |
+| cosine, original crop vs arm B (CigPose) | 0.598 | 0.800 | 0.899 |
+| cosine, arm A vs arm B | 0.726 | 0.892 | 0.970 |
+| pairwise distance difference, original vs A / original vs B / A vs B (median) | | 0.031 / 0.033 / 0.024 | 0.257 / 0.180 / 0.141 |
+| absolute logit-difference change, A vs B | 0.008 | 0.289 | 1.402 |
+
+Reading, with its limits.
+- **The first pilot overstated the problem.** GenD's own pipeline is as far from the original crop as the profile is (median cosine 0.79 against 0.80): most of the loss is the up-and-down resampling and the canvas, not CigPose. The warning of pilot 1 about CigPose landmarks specifically is **withdrawn**.
+- **The two pipelines still differ.** A against B has a median cosine of 0.89, below the 0.94 to 0.98 seen for resampling alone and far below the detector's own noise floor (0.99+). So the profile is **not shown to be equivalent**; the two detectors place landmarks differently enough to move the embedding.
+- **What this cannot say.** The images are faces already aligned once, pasted on a synthetic canvas: no real pose, blur or compression, and 32 images. It compares *procedures*; it says nothing about the Cllr of the Celeb-DF or DFFD calibrations, which is the decisive measure and still needs raw data and a threshold.
+- **A second finding, on real video.** On the only real-person clip available (`tests/fixtures/media/videos/eng/_test_short.mp4`, a wide shot) GenD's RetinaFace found a face in **0 of 32** selected frames, the `gend` profile in **20 of 32**. On the other available video (a 1953 cartoon) RetinaFace found none. On small faces in wide shots the two procedures do not select the same frames at all.
