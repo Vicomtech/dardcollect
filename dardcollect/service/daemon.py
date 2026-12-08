@@ -151,7 +151,7 @@ class PreprocessingService:
     def _stage_progress(self, header: kit.Header, aid: str, file_index: int, n_files: int):
         """A callback that publishes a progress event per stage, at most one per whole percent."""
         last = {"p": -1}
-        weights = {"decode": (0.0, 0.1), "crops": (0.1, 0.85)}
+        weights = {"decode": (0.0, 0.1), "tracks": (0.1, 0.0), "crops": (0.1, 0.85)}
 
         def tell(stage: str, fraction: float) -> None:
             lo, span = weights[stage]

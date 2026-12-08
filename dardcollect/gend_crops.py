@@ -16,12 +16,14 @@ import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
 
 from dardcollect import contract_sidecar as cs
 from dardcollect import gend_profile as gp
+from dardcollect import gend_tracks as gt
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +46,8 @@ class CropRequest:
     time_limit_s: float | None = None  # stop with an error when the run takes longer
     frame_range: tuple[int, int] | None = None  # only frames start..end (inclusive): a segment
     person_rank: int = 0  # 0 = the person with the largest face, 1 = the next one, ...
+    track_id: int | None = None  # cut only the person of this track (see ``gend_tracks``)
+    tracks: bool = False  # run the tracker and list the tracks, even if no track is chosen
 
 
 def count_frames(video: Path) -> int:
@@ -76,11 +80,14 @@ def read_selected(video: Path, wanted: set[int]):
         cap.release()
 
 
-def best_face(frame: np.ndarray, detector, poser, req: CropRequest):
-    """Landmarks of the person of rank ``req.person_rank`` by face-box area, or ``(None, reason)``.
+def best_face(frame: np.ndarray, detector, poser, req: CropRequest, tracks=None):
+    """Landmarks of the chosen person of the frame, or ``(None, reason)``.
 
-    Rank 0 (the default) is the largest face, as GenD's ``detector.py`` chose. There is no tracker:
-    a rank is a choice per frame, not an identity across frames.
+    By default the person of rank ``req.person_rank`` by face-box area (rank 0 is the largest face,
+    as GenD's ``detector.py`` chose): a choice per frame, not an identity. With ``req.track_id`` the
+    person whose box belongs to that track in this frame (``tracks`` maps track id to box); a frame
+    where the track is not present gives ``track_not_present``. When ``tracks`` is given, the chosen
+    person's ``track_id`` (or ``None``) goes into the metadata.
     """
     boxes, _scores = detector.get_detections(frame, req.detection_threshold)
     if len(boxes) == 0:
@@ -90,7 +97,7 @@ def best_face(frame: np.ndarray, detector, poser, req: CropRequest):
         keypoints, scores = poser.get_keypoints(frame, [float(v) for v in box])
         area = gp.face_box_area(keypoints, scores, req.keypoint_threshold)
         if area > 0.0:
-            meta = {
+            meta: dict[str, Any] = {
                 "person_index": person,
                 "n_persons": len(boxes),
                 "person_box": [float(v) for v in box],
@@ -99,9 +106,19 @@ def best_face(frame: np.ndarray, detector, poser, req: CropRequest):
     if not candidates:
         return None, "no_face_keypoints"
     candidates.sort(key=lambda c: -c[0])
-    if req.person_rank >= len(candidates):
+    if req.track_id is not None:
+        target = (tracks or {}).get(req.track_id)
+        scored = [(gt.iou(c[2]["person_box"], target), c) for c in candidates] if target else []
+        scored = [s for s in scored if s[0] >= gt.MIN_IOU]
+        if not scored:
+            return None, "track_not_present"
+        area, best, meta = max(scored, key=lambda s: s[0])[1]
+    elif req.person_rank >= len(candidates):
         return None, "no_person_of_that_rank"
-    area, best, meta = candidates[req.person_rank]
+    else:
+        area, best, meta = candidates[req.person_rank]
+    if tracks is not None:
+        meta = {**meta, "track_id": gt.best_track(meta["person_box"], tracks)}
     best_keypoints, best_scores = best
     landmarks = gp.landmarks_from_keypoints(best_keypoints, best_scores, req.keypoint_threshold)
     return (landmarks, area, best, meta), None
@@ -126,11 +143,19 @@ def extract(req: CropRequest, detector, poser, quality=None, on_progress=None) -
     _tell(on_progress, "decode", 1.0)
     req.out_dir.mkdir(parents=True, exist_ok=True)
     frames, skipped, outputs, qualities, faces = [], [], [], [], []
+    tracked = None
+    if req.track_id is not None or req.tracks:
+        tracked = gt.track_video(
+            req.video, detector, total, req.frame_range, req.detection_threshold
+        )
+        _tell(on_progress, "tracks", 1.0)
     for index, frame in read_selected(req.video, set(ids)):
         if req.time_limit_s is not None and time.monotonic() - started > req.time_limit_s:
             raise CropError("the time limit was exceeded")
         _tell(on_progress, "crops", (len(frames) + len(skipped)) / len(ids))
-        found, reason = best_face(frame, detector, poser, req)
+        found, reason = best_face(
+            frame, detector, poser, req, tracked.at(index) if tracked else None
+        )
         aligned = gp.align(frame, found[0], req.profile) if found else None
         if aligned is None:
             skipped.append({"frame_index": index, "reason": reason or "too_few_landmarks"})
@@ -152,7 +177,7 @@ def extract(req: CropRequest, detector, poser, quality=None, on_progress=None) -
     skipped += [{"frame_index": i, "reason": "frame_not_decoded"} for i in missing]
     if not frames:
         raise CropError("no frame of the video gave a face crop")
-    outputs.append(_write_faces(req, faces))
+    outputs.append(_write_faces(req, faces, tracked))
     if quality is not None:
         outputs.append(_write_quality(req, qualities))
     result = _Result(total, ids, frames, skipped, outputs)
@@ -185,17 +210,26 @@ def _select_ids(req: CropRequest, total: int) -> list[int]:
     return [start + i for i in gp.select_frame_ids(end - start + 1, req.profile.num_frames)]
 
 
+def _face_choice(req: CropRequest) -> str:
+    if req.track_id is not None:
+        return f"track_{req.track_id}"
+    return FACE_CHOICE if req.person_rank == 0 else f"face_rank_{req.person_rank}_per_frame"
+
+
 def _tell(on_progress, stage: str, fraction: float) -> None:
     if on_progress is not None:
         on_progress(stage, min(1.0, max(0.0, fraction)))
 
 
-def _write_faces(req: CropRequest, faces: list[dict]) -> dict:
-    """``faces.json``: person box and landmarks of the chosen face of each frame with a crop."""
+def _write_faces(req: CropRequest, faces: list[dict], tracked: gt.TrackResult | None) -> dict:
+    """``faces.json``: person box and landmarks of the chosen face of each frame with a crop.
+
+    With tracking: the track id of each face and the list of tracks of the run.
+    """
     data = cs.base_fields("faces")
     data.update(
         {
-            "face_choice": FACE_CHOICE,
+            "face_choice": _face_choice(req),
             "landmark_order": [
                 "viewer_left_eye",
                 "viewer_right_eye",
@@ -206,6 +240,18 @@ def _write_faces(req: CropRequest, faces: list[dict]) -> dict:
             "frames": faces,
         }
     )
+    if tracked is not None:
+        chosen: dict[int, int] = {}
+        for f in faces:
+            if f.get("track_id") is not None:
+                chosen[f["track_id"]] = chosen.get(f["track_id"], 0) + 1
+        data["tracking"] = {
+            "method": "OC-SORT (PersonTracker)",
+            "stride": tracked.stride,
+            "frames_tracked": tracked.frames_tracked,
+            "note": "a track id is valid inside this file only; it is not an identity",
+        }
+        data["tracks"] = tracked.summaries(chosen)
     path = req.out_dir / "faces.json"
     cs.write_sidecar(path, data)
     return {
@@ -270,9 +316,7 @@ def _write_sidecar(req: CropRequest, r: _Result) -> Path:
                 "mode": "fixed_num_frames",
                 "total_frames": r.total_frames,
                 "frame_ids": r.frame_ids,
-                "face_choice": FACE_CHOICE
-                if req.person_rank == 0
-                else f"face_rank_{req.person_rank}_per_frame",
+                "face_choice": _face_choice(req),
                 **(
                     {
                         "segment": {

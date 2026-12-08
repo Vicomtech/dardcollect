@@ -122,6 +122,51 @@
               "null"
             ],
             "description": "16 kHz mono WAV of the audio track when params.audio was true and the file has audio."
+          },
+          "tracks": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "The person tracks of the run when params.tracks or params.track_id was given (null otherwise): where each lives and the frame where it is largest, for a preview. A track id is valid inside this crop set only; it is not an identity. Boxes stay in faces.json.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "track_id",
+                "first_frame",
+                "last_frame",
+                "frames_seen",
+                "best_frame",
+                "crops"
+              ],
+              "properties": {
+                "track_id": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "first_frame": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "last_frame": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "frames_seen": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "best_frame": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "crops": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
           }
         }
       }

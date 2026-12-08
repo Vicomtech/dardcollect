@@ -362,6 +362,10 @@ def test_segments_give_one_crop_set_each_with_the_frames_inside_the_segment(env)
         ({"segments": [{"start_s": 50.0, "end_s": 60.0}]}, "outside the video"),
         ({"person_rank": -1}, "person_rank"),
         ({"audio": "yes"}, "params.audio"),
+        ({"track_id": 0}, "params.track_id"),
+        ({"track_id": "1"}, "params.track_id"),
+        ({"tracks": "yes"}, "params.tracks"),
+        ({"track_id": 1, "person_rank": 1}, "cannot be used together"),
     ],
 )
 def test_bad_segment_rank_or_audio_parameters_are_refused(env, params, text):
@@ -441,3 +445,23 @@ def wave_info(path):
 
     with wave.open(str(path)) as w:
         return w.getnchannels(), w.getframerate()
+
+
+def test_tracks_are_listed_without_boxes_and_one_track_can_be_cut(env):
+    env.request(env.body(params={"tracks": True}))
+    env.request(env.body(params={"track_id": 1}))
+    env.request(env.body(params={"track_id": 7}))
+    env.request()
+    env.run()
+    listed, cut, absent, plain = env.responses()
+    (entry,) = listed["analysis_results"]
+    assert [t["track_id"] for t in entry["tracks"]] == [1]
+    assert set(entry["tracks"][0]) == {
+        "track_id", "first_frame", "last_frame", "frames_seen", "best_frame", "crops"
+    }  # fmt: skip
+    assert "best_box" not in json.dumps(listed)  # boxes are biometric: they stay on the volume
+    assert cut["analysis_results"][0]["crop_file_ids"]
+    assert absent["error"] is True and "no frame of the video gave a face crop" in absent["message"]
+    assert plain["analysis_results"][0]["tracks"] is None
+    for resp in (listed, cut, plain):
+        jsonschema.validate(resp, RESPONSE_SCHEMA)

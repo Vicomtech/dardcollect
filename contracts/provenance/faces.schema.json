@@ -73,7 +73,7 @@
           "person_index": {
             "type": "integer",
             "minimum": 0,
-            "description": "Index of the person in the detector's list for that frame; there is no tracker, so it is not an identity across frames."
+            "description": "Index of the person in the detector's list for that frame; it is not an identity across frames (see track_id)."
           },
           "n_persons": {
             "type": "integer",
@@ -120,6 +120,95 @@
           },
           "chosen": {
             "type": "boolean"
+          },
+          "track_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "Track of the chosen person when the tracker ran; null when the box matched no track."
+          }
+        }
+      }
+    },
+    "tracking": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "stride",
+        "frames_tracked"
+      ],
+      "description": "Present when the tracker ran (params.tracks or params.track_id).",
+      "properties": {
+        "method": {
+          "type": "string"
+        },
+        "stride": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The tracker saw every stride-th frame of the video or segment."
+        },
+        "frames_tracked": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "tracks": {
+      "type": "array",
+      "description": "The tracks of the run. A track id is valid inside this file only; it is not an identity and not shared with other files.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "track_id",
+          "first_frame",
+          "last_frame",
+          "frames_seen",
+          "best_frame",
+          "best_box",
+          "crops"
+        ],
+        "properties": {
+          "track_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "first_frame": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_frame": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "frames_seen": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "best_frame": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Frame where the person box of the track is largest: a good preview."
+          },
+          "best_box": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "x1,y1,x2,y2 in source pixels at best_frame"
+          },
+          "crops": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Crops of this crop set cut from the track."
           }
         }
       }

@@ -28,6 +28,7 @@ MAX_PATH_LENGTH = 512
 MAX_NUM_FRAMES = 128
 MAX_SEGMENTS = 16
 MAX_PERSON_RANK = 8
+MAX_TRACK_ID = 100000
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -50,6 +51,8 @@ class ParsedRequest:
     segments: list[tuple[float, float]]  # seconds; empty = the whole video
     person_rank: int = 0
     audio: bool = False
+    track_id: int | None = None  # cut only this track (implies tracks)
+    tracks: bool = False  # run the tracker and list the tracks
 
 
 @dataclass(frozen=True)
@@ -65,6 +68,7 @@ class FileResult:
     segment: dict | None = (
         None  # {"start_s", "end_s", "start_frame", "end_frame"} when cut by segment
     )
+    tracks: list[dict] | None = None  # the tracks of the run (no boxes), when the tracker ran
     media: dict | None = None  # container, streams and duration (no location data)
     audio: dict | None = (
         None  # {"file", "sha256"} of the 16 kHz mono WAV, when asked for and present
@@ -113,9 +117,34 @@ def parse_request(body: dict) -> ParsedRequest:
     audio = params.get("audio", False)
     if not isinstance(audio, bool):
         raise BadRequest("params.audio must be true or false")
+    track_id, tracks = _track_params(params, rank)
     return ParsedRequest(
-        analysis_id, [_file_spec(f) for f in files], num_frames, segments, rank, audio
+        analysis_id,
+        [_file_spec(f) for f in files],
+        num_frames,
+        segments,
+        rank,
+        audio,
+        track_id,
+        tracks,
     )
+
+
+def _track_params(params: dict[str, Any], rank: int) -> tuple[int | None, bool]:
+    """``(track_id, tracks)``: a track id implies running the tracker; it excludes a person rank."""
+    track_id = params.get("track_id")
+    if track_id is not None and (
+        not isinstance(track_id, int)
+        or isinstance(track_id, bool)
+        or not 1 <= track_id <= MAX_TRACK_ID
+    ):
+        raise BadRequest(f"params.track_id must be an integer between 1 and {MAX_TRACK_ID}")
+    tracks = params.get("tracks", False)
+    if not isinstance(tracks, bool):
+        raise BadRequest("params.tracks must be true or false")
+    if track_id is not None and rank != 0:
+        raise BadRequest("params.track_id and params.person_rank cannot be used together")
+    return track_id, tracks or track_id is not None
 
 
 def _segments(raw: object) -> list[tuple[float, float]]:
@@ -216,10 +245,13 @@ def process_file(
             time_limit_s=settings.time_limit_s,
             frame_range=frame_range,
             person_rank=parsed.person_rank,
+            track_id=parsed.track_id,
+            tracks=parsed.tracks,
         )
         quality = models[2] if len(models) > 2 else None
         sidecar = gc.extract(req, models[0], models[1], quality, on_progress)
         data = cs.load_json(sidecar)
+        faces_file = _output_of(data, "faces")
         results.append(
             FileResult(
                 spec,
@@ -229,13 +261,25 @@ def process_file(
                 data["uuid"],
                 cs.sha256_file(sidecar),
                 _output_of(data, "quality"),
-                _output_of(data, "faces"),
+                faces_file,
                 segment,
+                _public_tracks(settings.root, faces_file),
                 media,
                 audio,
             )
         )
     return results
+
+
+def _public_tracks(root: Path, faces_file: str | None) -> list[dict] | None:
+    """The tracks of ``faces.json`` without their boxes (those stay on the volume), or ``None``."""
+    if not faces_file:
+        return None
+    tracks = cs.load_json(root / faces_file).get("tracks")
+    if tracks is None:
+        return None
+    keep = ("track_id", "first_frame", "last_frame", "frames_seen", "best_frame", "crops")
+    return [{k: tr[k] for k in keep} for tr in tracks]
 
 
 def write_analysis(
@@ -306,6 +350,7 @@ def response_body(parsed: ParsedRequest, results: list[FileResult], analysis_fil
                 "quality_file_ids": [r.quality] if r.quality else [],
                 "faces_file_id": r.faces,
                 "segment": r.segment,
+                "tracks": r.tracks,
                 "media": r.media,
                 "audio_file_id": r.audio["file"] if r.audio else None,
             }

@@ -10,7 +10,7 @@ DARDcollect is a batch pipeline. The chain DARDcollect, detector, ForenFake need
 
 A package `dardcollect/service/` that calls the library modules for **one file at a time**: it adds no stage to the batch and changes no batch CLI.
 
-- Input: `preprocessing_request` (entity `video`, generator `USER` or `SYSTEM`): `analysis_id`, `requested_tools`, `file_list` (`path`, `reference`), optional `params` (`profile`, `num_frames`, `track_id`).
+- Input: `preprocessing_request` (entity `video`, generator `USER` or `SYSTEM`): `analysis_id`, `requested_tools`, `file_list` (`path`, `reference`), optional `params` (`profile`, `num_frames`, `track_id`, `tracks`, `segments`, `person_rank`, `audio`; see 8-SERVICE.md).
 - Output: `preprocessing_response` (`TOOL`, `CREATE`): `analysis_id`, `error`, `message`, `tool_name`, `tool_version`, `analysis_results[]` with `file_path`, `crop_file_ids[]`, `sidecar_file_ids[]`, `quality_file_ids[]`, `profile`, `frames_file_id`; `input_sha256` echoed; paths relative to the shared volume.
 - Media volume mounted read-only; outputs written to a temporary name then renamed; nothing is ever written into the media folder.
 - Errors never become crops: a face not found, a corrupt file or an unsupported size is `error: true` with a message.
