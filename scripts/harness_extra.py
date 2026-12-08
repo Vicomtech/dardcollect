@@ -19,6 +19,8 @@ from pathlib import Path
 # or promoted in the same cycle (ai-harness-eng transient-scripts lifecycle).
 SCRIPT_MANIFEST = frozenset(
     {
+        "scripts/load_test_service.py",
+        "scripts/resource_usage.py",
         "scripts/benchmark_pipeline.py",
         "scripts/component_inventory.py",
         "scripts/cycle_metrics.py",

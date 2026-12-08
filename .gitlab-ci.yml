@@ -33,3 +33,12 @@ tests:
   <<: *setup
   script:
     - uv run --no-sync python -m pytest tests/ -q
+
+pip-audit:
+  stage: test
+  <<: *setup
+  script:
+    - uv pip install --python .venv/bin/python pip-audit
+    # known advisories of the locked service environment; the CUDA torch builds cannot be audited
+    - uv run --no-sync pip-audit --progress-spinner off --skip-editable
+  allow_failure: true
