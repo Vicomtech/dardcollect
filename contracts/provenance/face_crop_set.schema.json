@@ -101,6 +101,25 @@
         "face_choice": {
           "type": "string",
           "description": "How one face was chosen per frame, for example largest_face_per_frame."
+        },
+        "segment": {
+          "type": "object",
+          "required": [
+            "start_frame",
+            "end_frame"
+          ],
+          "additionalProperties": false,
+          "description": "Present when only a segment of the video was cut (frame indices, inclusive).",
+          "properties": {
+            "start_frame": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "end_frame": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         }
       }
     },

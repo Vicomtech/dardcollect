@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import subprocess
 import threading
 import uuid
 from pathlib import Path
@@ -99,7 +100,9 @@ def test_a_request_gets_crops_a_traceable_record_and_one_response_keyed_by_the_c
         and len(q["crop_file_ids"]) == 8
         and len(q["quality_file_ids"]) == 1
     )
-    assert env.progress() == ["QUEUED", "STARTED", "PROCESSING", "PROCESSING", "COMPLETED"]
+    progress = env.progress()
+    assert progress[:2] == ["QUEUED", "STARTED"] and progress[-1] == "COMPLETED"
+    assert set(progress[2:-1]) == {"PROCESSING"} and len(progress) > 5
     record = env.cluster.records(TOPICS.response)[0]
     resp_header, _ = kit.decode(record.value)
     assert record.key == CASE and resp_header.correlation_id == header.message_id
@@ -300,3 +303,141 @@ def test_health_passes_with_a_fresh_heartbeat_and_fails_without_one(tmp_path):
     old = time.time() - HEARTBEAT_MAX_AGE_S - 5
     os.utime(beat, (old, old))
     assert entry.health(settings) == 1
+
+
+def _no_ffmpeg():
+    from dardcollect.archive import _ffmpeg_exe
+
+    return _ffmpeg_exe() is None
+
+
+def _progress_bodies(env):
+    return [kit.decode(r.value)[1] for r in env.cluster.records(TOPICS.progress)]
+
+
+def test_progress_has_a_stage_and_a_percentage_that_never_goes_back(env):
+    env.request(env.body(files=("media/q.mp4", "media/r.mp4")))
+    env.run()
+    bodies = [b for b in _progress_bodies(env) if b["progress_type"] == "PROCESSING"]
+    assert {b["stage"] for b in bodies} >= {"decode", "crops", "record"}
+    percents = [b["progress"] for b in bodies]
+    assert percents == sorted(percents) and 0 < percents[0] and percents[-1] == 95
+
+
+def test_segments_give_one_crop_set_each_with_the_frames_inside_the_segment(env):
+    env.request(
+        env.body(
+            params={
+                "num_frames": 4,
+                "segments": [{"start_s": 0.0, "end_s": 1.0}, {"start_s": 2.0, "end_s": 3.5}],
+            }
+        )
+    )
+    env.run()
+    (resp,) = env.responses()
+    assert resp["error"] is False
+    first, second = resp["analysis_results"]
+    assert (
+        first["segment"]["start_frame"] == 0 and first["segment"]["end_frame"] == 9
+    )  # 10 fps in the test video
+    assert second["segment"]["start_frame"] == 20 and second["segment"]["end_frame"] == 34
+    for entry in (first, second):
+        crop_set = json.loads((env.root / entry["frames_file_id"]).read_text())
+        lo, hi = entry["segment"]["start_frame"], entry["segment"]["end_frame"]
+        assert all(lo <= f["frame_index"] <= hi for f in crop_set["frames"])
+        assert crop_set["selection"]["segment"] == {"start_frame": lo, "end_frame": hi}
+    assert first["frames_file_id"] != second["frames_file_id"]
+    assert tv.verify(resp["preprocessing_analysis_file_id"], env.root).ok
+
+
+@pytest.mark.parametrize(
+    ("params", "text"),
+    [
+        ({"segments": []}, "between 1 and"),
+        (
+            {"segments": [{"start_s": 2, "end_s": 1}]},
+            "start_s < end_s".replace("start_s < end_s", "0 <= start_s < end_s"),
+        ),
+        ({"segments": ["x"]}, "every segment needs"),
+        ({"segments": [{"start_s": 50.0, "end_s": 60.0}]}, "outside the video"),
+        ({"person_rank": -1}, "person_rank"),
+        ({"audio": "yes"}, "params.audio"),
+    ],
+)
+def test_bad_segment_rank_or_audio_parameters_are_refused(env, params, text):
+    env.request(env.body(params=params))
+    env.run()
+    (resp,) = env.responses()
+    assert resp["error"] is True and text in resp["message"]
+
+
+def test_person_rank_picks_the_next_face_or_says_there_is_none(env):
+    env.service.models = (FakeDetector(persons=2), FakePoser(), _fake_quality)
+    env.request(env.body(params={"num_frames": 3, "person_rank": 1}))
+    env.run()
+    (resp,) = env.responses()
+    crop_set = json.loads((env.root / resp["analysis_results"][0]["frames_file_id"]).read_text())
+    assert crop_set["selection"]["face_choice"] == "face_rank_1_per_frame" and crop_set["frames"]
+    env.service.models = (FakeDetector(persons=1), FakePoser(), _fake_quality)
+    env.request(env.body(params={"person_rank": 1}))
+    env.run()
+    assert (
+        env.responses()[-1]["error"] is True
+    )  # no person of that rank: no crop, never another face
+
+
+@pytest.mark.skipif(_no_ffmpeg(), reason="needs ffmpeg")
+def test_audio_is_extracted_as_a_wav_and_the_media_facts_are_reported(env, monkeypatch):
+    # another test leaves IMAGEIO_FFMPEG_EXE pointing at a fake binary (moviepy sets it)
+    monkeypatch.delenv("FFMPEG_BINARY", raising=False)
+    monkeypatch.delenv("IMAGEIO_FFMPEG_EXE", raising=False)
+    from dardcollect.archive import _ffmpeg_exe
+
+    clip = env.root / "media" / "av.mp4"
+    subprocess.run(
+        [
+            str(_ffmpeg_exe()),
+            "-y",
+            "-loglevel",
+            "error",
+            "-i",
+            str(env.root / "media" / "q.mp4"),
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=4",
+            "-shortest",
+            "-c:v",
+            "copy",
+            "-c:a",
+            "aac",
+            str(clip),
+        ],
+        check=True,
+    )
+    env.request(
+        env.body(files=("media/av.mp4", "media/q.mp4"), params={"audio": True, "num_frames": 3})
+    )
+    env.run()
+    (resp,) = env.responses()
+    with_audio, without = resp["analysis_results"]
+    assert (
+        with_audio["media"]["audio"]["sample_rate"] == 44100
+        and with_audio["media"]["video"]["width"] == 320
+    )
+    wav = env.root / with_audio["audio_file_id"]
+    assert wav.read_bytes()[:4] == b"RIFF" and wave_info(wav) == (1, 16000)
+    assert (
+        without["audio_file_id"] is None and without["media"]["audio"] is None
+    )  # no track: none, not silence
+    assert "location" not in json.dumps(with_audio["media"]).lower()
+    assert tv.verify(
+        resp["preprocessing_analysis_file_id"], env.root
+    ).ok  # the WAV is hashed in the record
+
+
+def wave_info(path):
+    import wave
+
+    with wave.open(str(path)) as w:
+        return w.getnchannels(), w.getframerate()

@@ -42,6 +42,8 @@ class CropRequest:
     keypoint_threshold: float = 0.3
     max_frames: int | None = None  # refuse a video with more frames than this
     time_limit_s: float | None = None  # stop with an error when the run takes longer
+    frame_range: tuple[int, int] | None = None  # only frames start..end (inclusive): a segment
+    person_rank: int = 0  # 0 = the person with the largest face, 1 = the next one, ...
 
 
 def count_frames(video: Path) -> int:
@@ -75,33 +77,44 @@ def read_selected(video: Path, wanted: set[int]):
 
 
 def best_face(frame: np.ndarray, detector, poser, req: CropRequest):
-    """Landmarks of the person with the largest face box, or ``(None, reason)``."""
+    """Landmarks of the person of rank ``req.person_rank`` by face-box area, or ``(None, reason)``.
+
+    Rank 0 (the default) is the largest face, as GenD's ``detector.py`` chose. There is no tracker:
+    a rank is a choice per frame, not an identity across frames.
+    """
     boxes, _scores = detector.get_detections(frame, req.detection_threshold)
     if len(boxes) == 0:
         return None, "no_person_detected"
-    best, best_area, best_meta = None, 0.0, None
+    candidates = []
     for person, box in enumerate(boxes):
         keypoints, scores = poser.get_keypoints(frame, [float(v) for v in box])
         area = gp.face_box_area(keypoints, scores, req.keypoint_threshold)
-        if area > best_area:
-            best, best_area = (keypoints, scores), area
-            best_meta = {
+        if area > 0.0:
+            meta = {
                 "person_index": person,
                 "n_persons": len(boxes),
                 "person_box": [float(v) for v in box],
             }
-    if best is None:
+            candidates.append((area, (keypoints, scores), meta))
+    if not candidates:
         return None, "no_face_keypoints"
-    landmarks = gp.landmarks_from_keypoints(*best, req.keypoint_threshold)
-    return (landmarks, best_area, best, best_meta), None
+    candidates.sort(key=lambda c: -c[0])
+    if req.person_rank >= len(candidates):
+        return None, "no_person_of_that_rank"
+    area, best, meta = candidates[req.person_rank]
+    best_keypoints, best_scores = best
+    landmarks = gp.landmarks_from_keypoints(best_keypoints, best_scores, req.keypoint_threshold)
+    return (landmarks, area, best, meta), None
 
 
-def extract(req: CropRequest, detector, poser, quality=None) -> Path:
+def extract(req: CropRequest, detector, poser, quality=None, on_progress=None) -> Path:
     """Write the crops and the sidecar; return the sidecar path. Raises ``CropError`` if no crop.
 
     ``quality`` (optional) is a callable ``(frame, keypoints, scores) -> dict | None`` that measures
     the face quality of the SAME frame with the SAME keypoints (``dardcollect.gend_quality``); its
-    results go to ``quality.json``, one entry per frame that gave a crop.
+    results go to ``quality.json``, one entry per frame that gave a crop. ``on_progress`` is an
+    optional callable ``(stage, fraction)`` told about ``decode`` and ``crops`` (quality is
+    measured frame by frame with the crops).
     """
     started = time.monotonic()
     total = count_frames(req.video)
@@ -109,12 +122,14 @@ def extract(req: CropRequest, detector, poser, quality=None) -> Path:
         raise CropError("the video has no frames")
     if req.max_frames is not None and total > req.max_frames:
         raise CropError("the video has more frames than allowed")
-    ids = gp.select_frame_ids(total, req.profile.num_frames)
+    ids = _select_ids(req, total)
+    _tell(on_progress, "decode", 1.0)
     req.out_dir.mkdir(parents=True, exist_ok=True)
     frames, skipped, outputs, qualities, faces = [], [], [], [], []
     for index, frame in read_selected(req.video, set(ids)):
         if req.time_limit_s is not None and time.monotonic() - started > req.time_limit_s:
             raise CropError("the time limit was exceeded")
+        _tell(on_progress, "crops", (len(frames) + len(skipped)) / len(ids))
         found, reason = best_face(frame, detector, poser, req)
         aligned = gp.align(frame, found[0], req.profile) if found else None
         if aligned is None:
@@ -158,6 +173,21 @@ def _face_entry(index: int, found, aligned: gp.Aligned) -> dict:
         "landmark_count": aligned.landmark_count,
         "chosen": True,
     }
+
+
+def _select_ids(req: CropRequest, total: int) -> list[int]:
+    """The frames to cut: evenly spaced over the whole video, or over the requested segment."""
+    if req.frame_range is None:
+        return gp.select_frame_ids(total, req.profile.num_frames)
+    start, end = req.frame_range
+    if not 0 <= start <= end < total:
+        raise CropError("the segment lies outside the video")
+    return [start + i for i in gp.select_frame_ids(end - start + 1, req.profile.num_frames)]
+
+
+def _tell(on_progress, stage: str, fraction: float) -> None:
+    if on_progress is not None:
+        on_progress(stage, min(1.0, max(0.0, fraction)))
 
 
 def _write_faces(req: CropRequest, faces: list[dict]) -> dict:
@@ -240,7 +270,19 @@ def _write_sidecar(req: CropRequest, r: _Result) -> Path:
                 "mode": "fixed_num_frames",
                 "total_frames": r.total_frames,
                 "frame_ids": r.frame_ids,
-                "face_choice": FACE_CHOICE,
+                "face_choice": FACE_CHOICE
+                if req.person_rank == 0
+                else f"face_rank_{req.person_rank}_per_frame",
+                **(
+                    {
+                        "segment": {
+                            "start_frame": req.frame_range[0],
+                            "end_frame": req.frame_range[1],
+                        }
+                    }
+                    if req.frame_range
+                    else {}
+                ),
             },
             "frames": r.frames,
             "skipped": r.skipped,

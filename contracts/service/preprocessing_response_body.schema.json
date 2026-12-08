@@ -86,6 +86,42 @@
               "null"
             ],
             "description": "faces.json of the crop set: person box and landmarks per frame, for a viewer (biometric: same access as the media)."
+          },
+          "segment": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The segment this crop set covers, when params.segments was given: start_s, end_s and the frame indices.",
+            "additionalProperties": false,
+            "properties": {
+              "start_s": {
+                "type": "number"
+              },
+              "end_s": {
+                "type": "number"
+              },
+              "start_frame": {
+                "type": "integer"
+              },
+              "end_frame": {
+                "type": "integer"
+              }
+            }
+          },
+          "media": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Technical facts of the input read with ffmpeg: container, video and audio stream, duration. No location data. available:false with a reason when ffmpeg could not read it."
+          },
+          "audio_file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "16 kHz mono WAV of the audio track when params.audio was true and the file has audio."
           }
         }
       }

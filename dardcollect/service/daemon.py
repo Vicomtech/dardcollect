@@ -56,11 +56,18 @@ class PreprocessingService:
         self.producer.publish(topic, kit.encode(header, body), key=req.case_id)
 
     def _progress(
-        self, req: kit.Header, analysis_id: str, kind: str, percent: int | None = None
+        self,
+        req: kit.Header,
+        analysis_id: str,
+        kind: str,
+        percent: int | None = None,
+        stage: str | None = None,
     ) -> None:
-        body = {"analysis_id": analysis_id, "progress_type": kind, "queue_position": 0}
+        body: dict = {"analysis_id": analysis_id, "progress_type": kind, "queue_position": 0}
         if percent is not None:
             body["progress"] = percent
+        if stage is not None:
+            body["stage"] = stage
         self._publish(self.topics.progress, req, ("TOOL", "video", "UPDATE"), body)
 
     def step(self, timeout: float = 1.0) -> bool:
@@ -117,11 +124,16 @@ class PreprocessingService:
         self._progress(header, aid, STARTED, 0)
         try:
             results = []
-            for i in range(len(parsed.files)):
-                results.append(hd.process_file(parsed, i, self.settings, self.models))
-                self._progress(
-                    header, aid, PROCESSING, int(100 * (i + 1) / (len(parsed.files) + 1))
+            n_files = len(parsed.files)
+            for i in range(n_files):
+                results += hd.process_file(
+                    parsed,
+                    i,
+                    self.settings,
+                    self.models,
+                    self._stage_progress(header, aid, i, n_files),
                 )
+            self._progress(header, aid, PROCESSING, 95, "record")
             analysis = hd.write_analysis(
                 parsed, results, started, (header.case_id, header.message_id), self.settings
             )
@@ -135,6 +147,21 @@ class PreprocessingService:
         out = hd.response_body(parsed, results, analysis)
         self._publish(self.topics.response, header, ("TOOL", "video", "CREATE"), out)
         self._progress(header, aid, COMPLETED, 100)
+
+    def _stage_progress(self, header: kit.Header, aid: str, file_index: int, n_files: int):
+        """A callback that publishes a progress event per stage, at most one per whole percent."""
+        last = {"p": -1}
+        weights = {"decode": (0.0, 0.1), "crops": (0.1, 0.85)}
+
+        def tell(stage: str, fraction: float) -> None:
+            lo, span = weights[stage]
+            overall = (file_index + lo + span * fraction) / n_files
+            percent = min(94, int(100 * overall))
+            if percent != last["p"] and (percent - last["p"] >= 5 or fraction >= 1.0):
+                last["p"] = percent
+                self._progress(header, aid, PROCESSING, percent, stage)
+
+        return tell
 
     def _fail(self, header: kit.Header, analysis_id: str, message: str) -> None:
         body = hd.error_body(analysis_id, message)
