@@ -227,7 +227,7 @@ def test_a_link_without_a_hash_is_not_verifiable(chain):
 
 
 @pytest.mark.parametrize(
-    "bad", ["/etc/passwd", "../outside.txt", "crops\\c0.png", "C:/x.png", "", None]
+    "bad", ["/etc/passwd", "../outside.txt", "crops\\c0.png", "C:/x.png", "", None, "a\x00b"]
 )
 def test_paths_that_escape_or_are_not_relative_are_refused(chain, bad):
     root, p = chain

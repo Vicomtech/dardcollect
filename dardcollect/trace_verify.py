@@ -89,7 +89,13 @@ def sha256_file(path: Path, chunk: int = 1 << 20) -> str:
 
 def safe_join(root: Path, relative: object) -> Path | None:
     """``root / relative`` if it is a plain relative POSIX path that stays inside ``root``."""
-    if not isinstance(relative, str) or not relative or "\\" in relative or ":" in relative:
+    if (
+        not isinstance(relative, str)
+        or not relative
+        or "\\" in relative
+        or ":" in relative
+        or "\x00" in relative
+    ):
         return None
     pure = PurePosixPath(relative)
     if pure.is_absolute() or ".." in pure.parts:
