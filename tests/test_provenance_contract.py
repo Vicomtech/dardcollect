@@ -89,7 +89,7 @@ def build_chain(root: Path) -> dict[str, Path]:
     emb.parent.mkdir()
     emb.write_bytes(b"embeddings")
     det = {
-        **_base("detection_analysis", "deepfake-detector"),
+        **_base("detection_analysis", "glassfake"),
         "parents": [
             {"uuid": s["uuid"], "file": c.relative_to(root).as_posix(), "sha256": _sha(c)}
             for c, s in crops

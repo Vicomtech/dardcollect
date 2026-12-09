@@ -14,7 +14,7 @@ A profile `gend`, **beside** the OFIQ crops (batch behaviour on `main` stays byt
 | Parameter | Value | Evidence |
 |---|---|---|
 | landmarks | five points (both eyes, nose tip, mouth corners) taken from CigPose's COCO-WholeBody face keypoints; frames with fewer than five confident landmarks are accepted and flagged `low_landmarks: true` with `landmark_count` | decision of 2026-12-07; never aligned silently |
-| template | eyes (0.34, 0.46) and (0.66, 0.46), nose (0.50, 0.64), mouth corners (0.37, 0.82) and (0.63, 0.82) | `deepfake-detector/detector.py` `align_face` |
+| template | eyes (0.34, 0.46) and (0.66, 0.46), nose (0.50, 0.64), mouth corners (0.37, 0.82) and (0.63, 0.82) | `glassfake/detector.py` `align_face` |
 | fit | partial affine, LMEDS | same |
 | context scale | 1.3 | same |
 | size | 256×256 | `process_video` default |

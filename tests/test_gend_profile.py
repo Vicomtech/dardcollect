@@ -10,7 +10,7 @@ import pytest
 from dardcollect import gend_profile as gp
 
 PROFILE = gp.GendProfile()
-GEND_DETECTOR = Path(__file__).resolve().parents[2] / "deepfake-detector" / "detector.py"
+GEND_DETECTOR = Path(__file__).resolve().parents[2] / "glassfake" / "detector.py"
 
 
 def _similarity(scale: float, degrees: float, tx: float, ty: float) -> np.ndarray:
@@ -61,7 +61,7 @@ def _upstream_align_face():
     return scope["align_face"]
 
 
-@pytest.mark.skipif(not GEND_DETECTOR.exists(), reason="needs ../deepfake-detector/detector.py")
+@pytest.mark.skipif(not GEND_DETECTOR.exists(), reason="needs ../glassfake/detector.py")
 def test_the_crop_is_pixel_identical_to_gends_align_face():
     upstream = _upstream_align_face()
     frame = _frame(3)

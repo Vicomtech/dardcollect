@@ -1,4 +1,4 @@
-"""Pilot 2 of the equivalence study (docs/DESIGN_equivalence_study.md). Run order: cigpose arm in the DARDcollect venv, then the retinaface arm in the detector venv (it needs ../deepfake-detector, its weights and weights/models/buffalo_l/det_10g.onnx). Paths are the development machine's."""
+"""Pilot 2 of the equivalence study (docs/DESIGN_equivalence_study.md). Run order: cigpose arm in the DARDcollect venv, then the retinaface arm in the detector venv (it needs ../glassfake, its weights and weights/models/buffalo_l/det_10g.onnx). Paths are the development machine's."""
 
 import json
 import os
@@ -10,8 +10,8 @@ import numpy as np
 sys.path.insert(0, ".")
 from pathlib import Path
 
-from deepfake_detector.model import DetectorModel
 from detector import align_face
+from glassfake.model import DetectorModel
 from PIL import Image
 from src.retinaface import prepare_model
 

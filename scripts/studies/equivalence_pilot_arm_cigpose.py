@@ -1,4 +1,4 @@
-"""Pilot 2 of the equivalence study (docs/DESIGN_equivalence_study.md). Run order: cigpose arm in the DARDcollect venv, then the retinaface arm in the detector venv (it needs ../deepfake-detector, its weights and weights/models/buffalo_l/det_10g.onnx). Paths are the development machine's."""
+"""Pilot 2 of the equivalence study (docs/DESIGN_equivalence_study.md). Run order: cigpose arm in the DARDcollect venv, then the retinaface arm in the detector venv (it needs ../glassfake, its weights and weights/models/buffalo_l/det_10g.onnx). Paths are the development machine's."""
 
 import json
 import os
@@ -15,7 +15,7 @@ M = Path("dardcollect/models")
 cfg = DetectorConfig(0.5, 0.5, 3, 30, 0.3)
 det = PersonDetector(cfg, str(M / "yolox_tiny_8xb8-300e_humanart-6f3252f9.onnx"))
 pose = PoseEstimator(cfg, str(M / "cigpose-m_coco-wholebody_256x192.onnx"))
-srcs = sorted(Path("../deepfake-detector/datasets").rglob("*.png"))
+srcs = sorted(Path("../glassfake/datasets").rglob("*.png"))
 prof = gp.GendProfile()
 rows = []
 for k, f in enumerate(srcs):

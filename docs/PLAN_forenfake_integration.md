@@ -20,19 +20,19 @@ flowchart LR
 
 ## 1. How the thesis preprocessed (what could be established)
 
-Sources: the thesis (`../sid/Siddhant_s_Master_Thesis.pdf`, section 4.1.1, 4.2), the GenD code in `../deepfake-detector/detector.py`, and the frozen detector outputs in `../forenfake/legacy/LR_GenD_testing`.
+Sources: the thesis (`../sid/Siddhant_s_Master_Thesis.pdf`, section 4.1.1, 4.2), the GenD code in `../glassfake/detector.py`, and the frozen detector outputs in `../forenfake/legacy/LR_GenD_testing`.
 
 | Question | Answer | Evidence |
 |---|---|---|
 | Who did the face extraction | the GenD framework's own procedure | thesis p.29: "Face extraction follows the procedure adopted by the Generalizable Deepfake Detection framework" |
 | Steps | videos to frames; facial landmarks; align; crop to a standard region; resize to the network input | thesis p.29 |
-| Face detector | RetinaFace, insightface `buffalo_l/det_10g.onnx`, 640x640 input, detection threshold 0.5, NMS 0.4 | `deepfake-detector/src/retinaface.py` `prepare_model` |
+| Face detector | RetinaFace, insightface `buffalo_l/det_10g.onnx`, 640x640 input, detection threshold 0.5, NMS 0.4 | `glassfake/src/retinaface.py` `prepare_model` |
 | Which face | the one with the largest box (or the one that overlaps a given mask most) | `detector.py` `process_video` |
 | Alignment | 5 landmarks, partial affine fit (LMEDS) to the template eyes (0.34, 0.46) and (0.66, 0.46), nose (0.50, 0.64), mouth corners (0.37, 0.82) and (0.63, 0.82), with a context scale of 1.3 | `detector.py` `align_face` |
 | Crop size | 256x256 is the default of `process_video`; the model then resizes to its 224 input with CLIP's own preprocessing | `detector.py`; `src/config.py` `img_size = 224` |
 | Format | PNG, lossless, one file per frame | `detector.py` `cv2.imwrite` of `frame_XXXX.png` |
 | Frames per video | **32, evenly spaced**: 6,525 of 6,529 Celeb-DF video folders hold exactly 32 frames, with original frame ids 0, 14, 29, 43, 58, 72... (a linear spacing), i.e. mode `fixed_num_frames` | `legacy/.../GenD_CLIP--CDFv2-whole-dataset/test_predictions.csv`, 208,909 rows |
-| Videos | 6,529 folders: 5,639 deepfake and 890 genuine. The thesis' Table 4.1 counts 590 real videos, so the other 300 are most likely Celeb-DF's YouTube-real videos (inferred, not stated) | same file; `deepfake-detector/config/datasets/CDFv2/test/YouTube-real.txt` exists |
+| Videos | 6,529 folders: 5,639 deepfake and 890 genuine. The thesis' Table 4.1 counts 590 real videos, so the other 300 are most likely Celeb-DF's YouTube-real videos (inferred, not stated) | same file; `glassfake/config/datasets/CDFv2/test/YouTube-real.txt` exists |
 | What the detector keeps | the **L2-normalised 1024-d vector before the final linear layer** (CLIP-L/14 pooled output), float32; unit norm verified in the saved NPZ | thesis 4.2.2; `src/heads/head.py` `l2_embeddings`; norms 1.0 in `test_features.npz` |
 
 What could **not** be established, and has to be asked of the author or found in the original run logs `[TO CONFIRM]`:
@@ -178,7 +178,7 @@ What is new for the service mode:
 | CigPose's five landmarks less accurate than a dedicated face detector's | misaligned crops, embeddings off the validated domain | `landmark_count` per frame, frames below five accepted and flagged (`low_landmarks`), the equivalence study decides; no silent fallback |
 | Schema change breaks `main`'s golden check or ForenFake's reader | silent loss or a red gate | additive fields, a `schema_version` bump, the golden check run on the branch, a contract test in both repositories |
 | Biometric metadata in sidecars | data-protection exposure | same access as the media, references not values in messages, retention decided `[TO CONFIRM]` |
-| No raw Celeb-DF or DFFD on this machine | P1 and P2 cannot be done | ask where the data is `[TO CONFIRM]`; the sample images in `deepfake-detector/datasets` are already aligned and do not test the extraction |
+| No raw Celeb-DF or DFFD on this machine | P1 and P2 cannot be done | ask where the data is `[TO CONFIRM]`; the sample images in `glassfake/datasets` are already aligned and do not test the extraction |
 | ENG does not want preprocessing online | service has no client in the platform | it still serves the demo and the offline curation; the topic proposal is cheap to drop |
 | GPU only on some machines | slow or impossible CI for the GPU path | CPU image for tests, GPU gates manual |
 | Changing the sidecar schema breaks ForenFake's reader | silent loss of quality data | decision 7: contract test in both repositories, `schema_version` bump |
@@ -220,3 +220,4 @@ objective gate (fresh): pipeline EXIT 0 and golden 0 hard-fail (about 2.3 minute
 | P4 service extras | 2026-12-08 | **done**: `params.segments` (one crop set per segment), `params.person_rank` (no tracker: a rank per frame, not an identity), `params.audio` (16 kHz mono WAV, hashed in the record), `media` block read with ffmpeg without location data, progress with `stage` and a percentage that never goes back | `tests/test_service.py` |
 | P7 hardening and release | 2026-12-08 | **done**: failure injection (`tests/test_service_failures.py`), real-model load test (0.43 requests/s, 2.4 GB peak, 0 errors in 30), `pip-audit` (seven packages upgraded in `uv.lock`; `pillow` and `onnx` open), `docs/9-OPERATIONS.md`, `CHANGELOG.md`, `docs/AUDIT-2026-12-08.md`; recalibration on Celeb-DF v2 gend crops done in ForenFake (validated, small sample) | see the audit |
 | P4 tracker in the service | 2026-12-09 | **done**: `dardcollect/gend_tracks.py` runs the batch pipeline's OC-SORT `PersonTracker` over the video or segment (at most 600 frames, stride beyond that); `params.tracks`, `params.track_id`; `track_id` per face and `tracks` in `faces.json`; `tracks` (no boxes) in the response; tested on a scripted two-person video and on real Celeb-DF videos | `tests/test_gend_tracks.py`, `tests/test_service.py`, docs/8-SERVICE.md |
+| Detector renamed | 2026-12-09 | The detector module is now **GlassFake** (repository and folder `glassfake`, previously `deepfake-detector`); references in this repository were updated. The `gend` crop profile keeps its name. | `../glassfake/CHANGELOG.md` |

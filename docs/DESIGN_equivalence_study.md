@@ -14,7 +14,7 @@ The Cllr of the existing calibrations when they score items from the profile, ag
 
 1. **Share of frames with fewer than five confident landmarks** (`low_landmarks`), per dataset, and the score effect of those frames.
 2. **Crop agreement**, only if a sample of the thesis' crops exists with its source videos `[TO CONFIRM]` with the author: pixel difference after alignment.
-3. **Embedding agreement**: cosine against the thesis' embeddings where the same frames exist. Reference noise floor: the detector reproduces the legacy embeddings with a worst cosine of 0.9918 in fp32 and 0.9977 to 0.9986 in bf16-mixed (`deepfake-detector/tests/test_legacy_regression.py`, 12 frames), because the legacy run used bf16-mixed. A profile effect must be read against that floor, not against 1.
+3. **Embedding agreement**: cosine against the thesis' embeddings where the same frames exist. Reference noise floor: the detector reproduces the legacy embeddings with a worst cosine of 0.9918 in fp32 and 0.9977 to 0.9986 in bf16-mixed (`glassfake/tests/test_legacy_regression.py`, 12 frames), because the legacy run used bf16-mixed. A profile effect must be read against that floor, not against 1.
 4. **Calibration agreement (the decision measure)**: Cllr of the existing calibrations on profile items, same identities, same split, same seed (42), against the bootstrap interval of the published number.
 
 ## Acceptance threshold
@@ -23,13 +23,13 @@ Proposal in the plan, section 9 item 4: *Cllr stays within its bootstrap interva
 
 ## Blocked on (user)
 
-- Raw Celeb-DF v2 and DFFD frames or videos (searched on this machine, 2026-12-07: not found; the 32 PNG samples in `deepfake-detector/datasets` are already aligned crops and do not test extraction).
+- Raw Celeb-DF v2 and DFFD frames or videos (searched on this machine, 2026-12-07: not found; the 32 PNG samples in `glassfake/datasets` are already aligned crops and do not test extraction).
 - The exact extraction command of the thesis (`target_size`, `num_frames`) and whether DFFD images were re-aligned `[TO CONFIRM]`.
 - The acceptance threshold.
 
 ## Pilot result (2026-12-07), not the study
 
-Method. The 12 sample crops of `deepfake-detector/datasets/CDFv2` (aligned 256 px faces that are rows of the legacy export) were upscaled three times (bicubic), pasted into a larger gray frame, and re-cropped by the `gend` profile with DARDcollect's own detections (YOLOX, CigPose). Embeddings of the original and the re-made crop were computed with the detector (`bf16-mixed`, pinned GenD weights).
+Method. The 12 sample crops of `glassfake/datasets/CDFv2` (aligned 256 px faces that are rows of the legacy export) were upscaled three times (bicubic), pasted into a larger gray frame, and re-cropped by the `gend` profile with DARDcollect's own detections (YOLOX, CigPose). Embeddings of the original and the re-made crop were computed with the detector (`bf16-mixed`, pinned GenD weights).
 A control used the *template* landmarks instead of CigPose's (a perfect-landmark upper bound) to separate resampling from landmark placement.
 
 | Re-crop | Cosine to the original crop's embedding | Pairwise cosine distances, largest difference (originals span 0.303 to 1.103) |
@@ -43,7 +43,7 @@ All 12 crops had five confident landmarks. Reading: GenD's embedding is sensitiv
 
 ## Pilot 2 (2026-12-08): GenD's own RetinaFace pipeline against the `gend` profile, same images
 
-What changed. The first pilot compared a re-made crop with the original. The same 32 sample crops (12 Celeb-DF v2 and 20 FaceForensics++, `deepfake-detector/datasets`) were upscaled three times, pasted on a gray canvas and re-cropped **twice**: by GenD's own `detector.py` (RetinaFace `det_10g`, `align_face`, scale 1.3, 256 px; arm A) and by the `gend` profile (YOLOX and CigPose landmarks, the same `align_face` geometry; arm B). Embeddings by the detector (bf16-mixed, CPU). Scripts: `scripts/studies/equivalence_pilot_arm_*.py`. The RetinaFace weights (`det_10g.onnx`, from the third-party mirror that upstream's `detector.py` downloads from) were used locally for this comparison only and are not in any repository; insightface weights carry their own licence terms `[TO CONFIRM]` before any other use.
+What changed. The first pilot compared a re-made crop with the original. The same 32 sample crops (12 Celeb-DF v2 and 20 FaceForensics++, `glassfake/datasets`) were upscaled three times, pasted on a gray canvas and re-cropped **twice**: by GenD's own `detector.py` (RetinaFace `det_10g`, `align_face`, scale 1.3, 256 px; arm A) and by the `gend` profile (YOLOX and CigPose landmarks, the same `align_face` geometry; arm B). Embeddings by the detector (bf16-mixed, CPU). Scripts: `scripts/studies/equivalence_pilot_arm_*.py`. The RetinaFace weights (`det_10g.onnx`, from the third-party mirror that upstream's `detector.py` downloads from) were used locally for this comparison only and are not in any repository; insightface weights carry their own licence terms `[TO CONFIRM]` before any other use.
 
 | Measure (32 images, all found by both detectors) | min | median | max |
 |---|---|---|---|
