@@ -25,7 +25,9 @@ TEMPLATE = np.array(
     [[0.34, 0.46], [0.66, 0.46], [0.5, 0.64], [0.37, 0.82], [0.63, 0.82]], dtype=np.float32
 )
 # COCO-133 keypoint index of each template point (person's right eye is the viewer's left).
-KEYPOINT_INDICES = (2, 1, 0, 71, 77)
+# The nose tip is the face keypoint dlib 30, i.e. 23 + 30 = 53. Index 0 (the COCO body "nose") lies
+# between the eyebrows in CigPose's output and sometimes far off (DESIGN_gend_profile.md, 1.1).
+KEYPOINT_INDICES = (2, 1, 53, 71, 77)
 # COCO-133 face keypoints (dlib-68 shifted by 23) plus the eyes, used for the face box.
 _FACE_RANGE = range(23, 91)
 _EYES = (1, 2)
@@ -36,7 +38,7 @@ class GendProfile:
     """Settings of the profile. Defaults are GenD's own (thesis and ``detector.py``)."""
 
     id: str = "gend"
-    version: str = "1.0"
+    version: str = "1.1"
     size: int = 256
     scale: float = 1.3
     num_frames: int = 32

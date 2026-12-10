@@ -35,3 +35,17 @@ New sidecar fields (`profile`, `landmark_count`, `low_landmarks`, alignment para
 
 Unit tests with synthetic landmarks (template maps onto itself, scale, flags). The **equivalence study** (does it reproduce the validated domain) needs raw Celeb-DF and DFFD frames and an acceptance threshold agreed with the user; until both exist the study is **not run** and the profile must not be used with the existing calibrations as evidence.
 Protocol: [DESIGN_equivalence_study.md](DESIGN_equivalence_study.md).
+
+## Revision 1.1 (2026-12-10): the nose point comes from the nose tip keypoint
+
+**Problem.** Version 1.0 took the template's nose point from COCO-133 index 0. In CigPose's output that point lies between the eyebrows, above eye level, and in some frames it jumps far away (one frame of a Celeb-DF v2 clip put it on the chest). The nose tip of the face keypoints is dlib 30, which is index 23 + 30 = 53.
+
+**Evidence.** Four Celeb-DF v2 fakes, 12 frames each, with the profile's own destination points and the same LMEDS fit. Distance of the nose point from its template position in the 256 px crop: index 0 median 26 to 44 px and maximum 38 to 182 px; index 53 median 2 to 14 px and maximum 3 to 25 px. Eyes and mouth corners were already within a few pixels. The crops looked right because the fit is robust, but the nose point still took part in the alignment.
+
+**Change.** `KEYPOINT_INDICES = (2, 1, 53, 71, 77)` and `GendProfile.version = "1.1"`. The crops change slightly, so a crop set made with 1.0 is not equivalent to one made with 1.1 and must not be mixed in one calibration. Test: `test_keypoints_map_to_the_template_order` fails if the body nose is taken again.
+
+**FAIR impact.** The profile block of the crop sidecar carries `version`; nothing else changes in the schema.
+
+**Not changed, on purpose.** `face_geometry.py` (`_KPT_NOSE = 0`) builds the OFIQ and ArcFace alignments of the batch pipeline from the same index. It probably has the same flaw, but changing it alters the batch outputs and the golden snapshot, so it needs its own measurement and its own chunk. Open.
+
+**Consequence for ForenFake.** Calibrations and studies made on 1.0 crops (recalibration of 2026-12-08 and the embedding routes) are not re-run; they have to be repeated before any figure from them is quoted as the behaviour of the `gend` profile.

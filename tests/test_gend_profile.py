@@ -105,7 +105,14 @@ def test_a_short_video_does_not_repeat_a_frame():
 
 def test_keypoints_map_to_the_template_order():
     kpts = np.zeros((133, 2), np.float32)
-    kpts[2], kpts[1], kpts[0], kpts[71], kpts[77] = (10, 10), (30, 10), (20, 20), (12, 30), (28, 30)
+    kpts[2], kpts[1], kpts[53], kpts[71], kpts[77] = (
+        (10, 10),
+        (30, 10),
+        (20, 20),
+        (12, 30),
+        (28, 30),
+    )
+    kpts[0] = (20, 5)  # COCO body nose: between the brows
     scores = np.ones(133, np.float32)
     scores[71] = 0.1
     lm = gp.landmarks_from_keypoints(kpts, scores, 0.3)
@@ -113,6 +120,7 @@ def test_keypoints_map_to_the_template_order():
         30,
         10,
     ]  # viewer-left eye first
+    assert lm.points[2].tolist() == [20, 20]  # the nose tip (dlib 30 = COCO-133 index 53)
     assert lm.confident.tolist() == [True, True, True, False, True] and lm.count == 4
     short = gp.landmarks_from_keypoints(kpts[:20], scores[:20], 0.3)
     assert short.count == 0

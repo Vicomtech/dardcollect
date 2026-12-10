@@ -35,6 +35,8 @@ The harness runs on any supported agent host (Kilo Code, pi, Claude Code, Codex,
 - **Not committed:** `.github/copilot-instructions.md` is not needed (Copilot reads `AGENTS.md`); add it only if Copilot-specific wording is ever required.
 
 ## Working rule — the user commits, never the assistant
+**Exception, written 2026-12-10 at the user's explicit request:** on the branch `feat/forenfake-integration` the assistant commits and pushes its own work (gates green, listed in the message) without asking, and merges to `main` only when the user asks. Never force-push or rewrite history. Everywhere else the rule below stands.
+
 The user stages and commits their own work. Do NOT run `git add`, `git commit`, or `git push`; do not propose committing or ask "want me to commit?". Do the work, run verifications, and stop at the working tree. Treat "do you need this file?" as a real keep/delete question, not a commit prompt.
 
 ## Runtime fallback policy
