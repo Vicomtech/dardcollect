@@ -48,4 +48,4 @@ Protocol: [DESIGN_equivalence_study.md](DESIGN_equivalence_study.md).
 
 **Not changed, on purpose.** `face_geometry.py` (`_KPT_NOSE = 0`) builds the OFIQ and ArcFace alignments of the batch pipeline from the same index. It probably has the same flaw, but changing it alters the batch outputs and the golden snapshot, so it needs its own measurement and its own chunk. Open.
 
-**Consequence for ForenFake.** Calibrations and studies made on 1.0 crops (recalibration of 2026-12-08 and the embedding routes) are not re-run; they have to be repeated before any figure from them is quoted as the behaviour of the `gend` profile.
+**Consequence for ForenFake.** Calibrations and studies made on 1.0 crops had to be repeated. They were, on 2026-12-10, on the whole Celeb-DF v2 (6,229 videos, `forenfake/docs/studies/full-celebdf-v11-2026-12-10.md`): the conclusions do not change (score route Cllr 0.261, NoID embeddings not informative, identity-based mean Cllr 0.534 at n=0 against 0.540 on 1.0), and the difference between 1.0 and 1.1 is small next to the spread between identities. The run-to-run spread of one profile was not measured.
