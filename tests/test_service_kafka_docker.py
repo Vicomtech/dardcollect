@@ -44,7 +44,7 @@ def _free_port() -> int:
 
 
 def _ensure_topics(bootstrap: str, names: list[str]) -> None:
-    from confluent_kafka.admin import AdminClient, NewTopic
+    from confluent_kafka.admin import AdminClient, NewTopic  # ty: ignore[unresolved-import]
 
     admin = AdminClient({"bootstrap.servers": bootstrap})
     for fut in admin.create_topics([NewTopic(n, 1, 1) for n in names]).values():

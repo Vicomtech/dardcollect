@@ -194,7 +194,7 @@ class Consumer(Protocol):
 
 class KafkaProducer:
     def __init__(self, bootstrap: str, config: dict[str, Any] | None = None) -> None:
-        from confluent_kafka import Producer as KProducer
+        from confluent_kafka import Producer as KProducer  # ty: ignore[unresolved-import]
 
         self._p = KProducer({"bootstrap.servers": bootstrap, "acks": "all", **(config or {})})
         self._errors: list[str] = []
@@ -224,7 +224,7 @@ class KafkaConsumer:
         topics: list[str],
         config: dict[str, Any] | None = None,
     ) -> None:
-        from confluent_kafka import Consumer as KConsumer
+        from confluent_kafka import Consumer as KConsumer  # ty: ignore[unresolved-import]
 
         self._c = KConsumer(
             {
@@ -238,7 +238,7 @@ class KafkaConsumer:
         self._c.subscribe(topics)
 
     def poll(self, timeout: float = 1.0) -> Record | None:
-        from confluent_kafka import KafkaException
+        from confluent_kafka import KafkaException  # ty: ignore[unresolved-import]
 
         m = self._c.poll(timeout)
         if m is None:
