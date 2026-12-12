@@ -56,7 +56,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # Keypoint indices (COCO-133 wholebody convention)
-_KPT_NOSE = 0
+# Nose tip of the alignment templates: dlib 30 of the face keypoints (23 + 30 = 53). COCO index 0,
+# the body "nose", lies between the eyebrows in CigPose's output and sometimes far off
+# (DESIGN_gend_profile.md, revision 1.1).
+_KPT_NOSE = 53
 _KPT_L_EYE = 1  # person's left eye  = viewer's right
 _KPT_R_EYE = 2  # person's right eye = viewer's left
 # Face keypoints (COCO-133 = 23 + dlib-68 index, viewer's perspective)
